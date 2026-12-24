@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
-import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
+import { buildCommand, cdLine, locationOf, quote, shellKind, workDirOf } from './core/command';
 import { restartQuestion, runQuestion } from './core/confirm';
 import type { Question } from './core/confirm';
 import { offersFrom } from './core/discover';
@@ -197,7 +197,8 @@ export class Actions {
     if (question && !(await agrees(question))) return [];
     for (const [i, { run, line, filled }] of ready.entries()) {
       const { script } = run;
-      this.runs.start({ id: script.id, name: script.name, cwd: workDirOf(script), line, args: filled, keepFocus: i < ready.length - 1 });
+      const cwd = workDirOf(script);
+      this.runs.start({ id: script.id, name: script.name, cwd, cdLine: cdLine(cwd, shellKind(vscode.env.shell)), line, args: filled, keepFocus: i < ready.length - 1 });
       this.last = run;
     }
     return ready.map(({ run }) => run.script.id);

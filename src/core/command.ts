@@ -75,6 +75,9 @@ export function quote(arg: string, shell: ShellKind): string {
   return `'${arg.replace(/'/g, `'\\''`)}'`;
 }
 
+/** Goes to the folder; `cmd` has to be told that it may be on another drive. */
+export const cdLine = (folder: string, shell: ShellKind): string => `cd ${shell === 'cmd' ? '/d ' : ''}${quote(folder, shell)}`;
+
 /** The interpreter the script will run with: its own, the one for the extension, or null to run the file itself. */
 export function interpreterOf(script: Pick<Script, 'path' | 'interpreter'>, platform: NodeJS.Platform): string | null {
   return script.interpreter.trim() || kindOf(script.path).interpreter(platform);

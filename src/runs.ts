@@ -5,6 +5,10 @@ import type { ScriptId } from './core/types';
 
 /** How long a new terminal may be quiet before it is taken for one that tells nothing. */
 const SILENT_MS = 5_000;
+/** After a line has ended the shell says with its next prompt which folder it is in: until then it is not known. */
+const PROMPT_MS = 500;
+/** How long a shell has to go back to the folder of the script. */
+const RETURN_MS = 3_000;
 /** How long a script has to end after Ctrl+C. */
 const STOP_MS = 5_000;
 
@@ -16,6 +20,8 @@ export interface StartOptions {
   id: ScriptId;
   name: string;
   cwd: string;
+  /** The line that takes the shell back to `cwd`. */
+  cdLine: string;
   line: string;
   /** The arguments in the line, with every value filled in. */
   args: string;
@@ -28,6 +34,12 @@ interface Run extends Omit<StartOptions, 'keepFocus'> {
   terminal: vscode.Terminal | null;
   state: RunState;
   quiet: NodeJS.Timeout | undefined;
+  /** What the shell calls `cwd`: a link in the path may be resolved. Undefined until the line has begun there. */
+  home: vscode.Uri | undefined;
+  /** When the last line in its terminal has ended, of the script or of the user; 0 before that. */
+  endedAt: number;
+  /** The `cdLine` that is being run; it is not the script. */
+  returning: vscode.TerminalShellExecution | null;
 }
 
 /** What is shown about the last run of a script. */
@@ -53,10 +65,22 @@ export class Runs implements vscode.Disposable {
   constructor() {
     this.subscriptions = vscode.Disposable.from(
       this.changed,
-      vscode.window.onDidStartTerminalShellExecution(({ terminal, execution }) =>
-        this.tell(terminal, (run) => ({ type: 'started', same: execution.commandLine.value.trim() === run.line.trim(), at: Date.now() }))
-      ),
-      vscode.window.onDidEndTerminalShellExecution(({ terminal, exitCode }) => this.tell(terminal, () => ({ type: 'ended', code: exitCode ?? null, at: Date.now() }))),
+      vscode.window.onDidStartTerminalShellExecution(({ terminal, execution }) => {
+        const run = this.runs.find((r) => r.terminal === terminal);
+        if (!run || run.returning) return;
+        const same = execution.commandLine.value.trim() === run.line.trim();
+        if (same) run.home ??= execution.cwd;
+        this.apply(run, { type: 'started', same, at: Date.now() });
+      }),
+      vscode.window.onDidEndTerminalShellExecution(({ terminal, execution, exitCode }) => {
+        const run = this.runs.find((r) => r.terminal === terminal);
+        if (!run) return;
+        run.endedAt = Date.now();
+        if (!run.returning) return this.apply(run, { type: 'ended', code: exitCode ?? null, at: Date.now() });
+        if (execution !== run.returning) return;
+        run.returning = null;
+        this.changed.fire();
+      }),
       vscode.window.onDidCloseTerminal((terminal) => {
         const run = this.runs.find((r) => r.terminal === terminal);
         if (!run) return;
@@ -95,9 +119,9 @@ export class Runs implements vscode.Disposable {
   start({ keepFocus, ...options }: StartOptions): void {
     // A new run takes the place of those that are over.
     this.runs = this.runs.filter((run) => run.id !== options.id || isLive(run.state));
-    const run: Run = { ...options, terminal: null, state: { kind: 'starting' }, quiet: undefined };
+    const run: Run = { ...options, terminal: null, state: { kind: 'starting' }, quiet: undefined, home: undefined, endedAt: 0, returning: null };
     this.runs.push(run);
-    this.type(run, keepFocus);
+    void this.type(run, keepFocus);
   }
 
   showTerminal(id: ScriptId): void {
@@ -117,7 +141,7 @@ export class Runs implements vscode.Disposable {
     // It was started again by hand, or removed by a newer run, while this one was ending.
     if (isLive(run.state) || !this.runs.includes(run)) return false;
     run.state = { kind: 'starting' };
-    this.type(run, true);
+    await this.type(run, true);
     return true;
   }
 
@@ -125,12 +149,26 @@ export class Runs implements vscode.Disposable {
     return shownRun(this.runs.filter((run) => run.id === id));
   }
 
-  private type(run: Run, keepFocus: boolean): void {
+  private async type(run: Run, keepFocus: boolean): Promise<void> {
     run.terminal ??= vscode.window.createTerminal({ name: `▶ ${run.name}`, cwd: run.cwd, iconPath: new vscode.ThemeIcon('play-circle') });
     run.terminal.show(keepFocus);
-    run.terminal.sendText(run.line);
     run.quiet = setTimeout(() => this.apply(run, { type: 'silent' }), SILENT_MS);
     this.changed.fire();
+    // A shell that has just been opened is in its folder, and does not tell anything yet.
+    if (!run.terminal.shellIntegration) return run.terminal.sendText(run.line);
+    const wait = run.endedAt + PROMPT_MS - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    const cwd = run.terminal?.shellIntegration?.cwd;
+    if (!run.home || cwd?.toString() !== run.home.toString()) await this.goBack(run);
+    // Unlike `sendText`, this clears what may be typed there and not entered.
+    run.terminal?.shellIntegration?.executeCommand(run.line);
+  }
+
+  /** The script may have left the shell in another folder, and so may the user. */
+  private async goBack(run: Run): Promise<void> {
+    run.returning = run.terminal?.shellIntegration?.executeCommand(run.cdLine) ?? null;
+    await this.until(run, () => !run.returning || !run.terminal, RETURN_MS);
+    run.returning = null;
   }
 
   private async end(run: Run): Promise<boolean> {
@@ -152,7 +190,7 @@ export class Runs implements vscode.Disposable {
     return isOver(run.state);
   }
 
-  /** Waits for such a state: true; or false after `ms`. */
+  /** Waits until this is so: true; or false after `ms`. */
   private until(run: Run, reached: (state: RunState) => boolean, ms?: number): Promise<boolean> {
     if (reached(run.state)) return Promise.resolve(true);
     return new Promise((resolve) => {
@@ -164,11 +202,6 @@ export class Runs implements vscode.Disposable {
       const listener = this.onDidChange(() => reached(run.state) && done(true));
       const timer = ms === undefined ? undefined : setTimeout(() => done(false), ms);
     });
-  }
-
-  private tell(terminal: vscode.Terminal, event: (run: Run) => RunEvent): void {
-    const run = this.runs.find((r) => r.terminal === terminal);
-    if (run) this.apply(run, event(run));
   }
 
   private apply(run: Run, event: RunEvent): void {

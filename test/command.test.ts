@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { KNOWN_EXTENSIONS, buildCommand, expandHome, interpreterOf, isKnownFile, kindOf, locationOf, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
+import { KNOWN_EXTENSIONS, buildCommand, cdLine, expandHome, interpreterOf, isKnownFile, kindOf, locationOf, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
 
 const script = (path: string, extra: { interpreter?: string } = {}) => ({ type: 'file' as const, path, command: '', interpreter: '', ...extra });
 const command = (line: string, cwd: string) => ({ type: 'command' as const, path: '', command: line, interpreter: '', cwd });
@@ -33,6 +33,12 @@ test('an own interpreter wins over the extension', () => {
 test('a file without a known interpreter is run itself', () => {
   assert.equal(interpreterOf(script('/x/tool'), 'darwin'), null);
   assert.equal(interpreterOf(script('C:\\x\\go.bat'), 'win32'), null);
+});
+
+test('cdLine goes to the folder in every shell', () => {
+  assert.equal(cdLine("/a b/it's", 'posix'), `cd '/a b/it'\\''s'`);
+  assert.equal(cdLine('C:\\a b', 'powershell'), "cd 'C:\\a b'");
+  assert.equal(cdLine('D:\\a b', 'cmd'), 'cd /d "D:\\a b"');
 });
 
 test('buildCommand puts the interpreter, the quoted file and the arguments in order', () => {

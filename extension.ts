@@ -17,6 +17,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
   const actions = new Actions(store);
   const tree = new ScriptTree(store);
+  const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true });
+  const checkDisk = (): void => {
+    if (view.visible) void tree.checkDisk();
+  };
   const dashboard = (request?: Parameters<typeof DashboardPanel.show>[3]): void => DashboardPanel.show(context, store, actions, request);
 
   async function pickScript(placeHolder: string): Promise<ScriptId | undefined> {
@@ -50,8 +54,14 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     store,
     tree,
-    vscode.window.onDidChangeWindowState((state) => state.focused && store.refresh()),
-    vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true }),
+    view,
+    view.onDidChangeVisibility(checkDisk),
+    store.onDidChange(checkDisk),
+    vscode.window.onDidChangeWindowState((state) => {
+      if (!state.focused) return;
+      store.refresh();
+      checkDisk();
+    }),
     on('scriptor.open', () => dashboard()),
     on('scriptor.addScript', (arg) => dashboard({ type: 'addScript', groupId: groupIdOf(arg) ?? null })),
     on('scriptor.addGroup', () => dashboard({ type: 'addGroup' })),

@@ -191,7 +191,7 @@
         },
         {
           "command": "scriptor.editScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)$/",
           "group": "2_edit@1"
         },
         {
@@ -211,7 +211,7 @@
         },
         {
           "command": "scriptor.removeScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)$/",
           "group": "9_danger@1"
         },
         {

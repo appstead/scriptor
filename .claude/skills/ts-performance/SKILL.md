@@ -20,7 +20,7 @@ Apply the patterns below only in these contexts. For ordinary command handlers a
 `activate()` creates the store and the tree, registers commands, then returns. No checks of files on disk, no process spawns, no network.
 
 - `package.json` declares no `activationEvents`: VS Code starts the extension when its view is shown or one of its commands is run. Do not add `onStartupFinished` or `*`.
-- Whether a script is still on disk is checked when it is run or shown in the dashboard, not at startup.
+- Whether a script is still on disk is checked when it is run or shown in the dashboard or the view, not at startup.
 - `require()` a heavy module lazily inside the handler that needs it.
 
 ---

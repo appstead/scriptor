@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
+import { isDeepStrictEqual } from 'util';
 import { scriptKind } from './core/command';
-import type { Group, Hue, Script } from './core/types';
+import { missingPath } from './disk';
+import type { Group, Hue, Script, ScriptId } from './core/types';
 import type { Store } from './store';
 
 export type TreeNode = { kind: 'group'; group: Group; count: number } | { kind: 'script'; script: Script };
@@ -20,12 +22,31 @@ const tint = (hue: Hue): vscode.ThemeColor => new vscode.ThemeColor(COLOR[hue]);
 
 /** The Scripts view: groups first, then the scripts that have none. */
 export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
+  /** The scripts that cannot run, with the path each one lacks, as of the last `checkDisk`. */
+  private missing: ReadonlyMap<ScriptId, string> = new Map();
+  private checks = 0;
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly subscription: vscode.Disposable;
 
   constructor(private readonly store: Store) {
     this.subscription = store.onDidChange(() => this.changed.fire());
+  }
+
+  /** Looks for the scripts on disk, and redraws the view when what is missing has changed. */
+  async checkDisk(): Promise<void> {
+    const check = ++this.checks;
+    const missing = new Map<ScriptId, string>();
+    await Promise.all(
+      this.store.get().scripts.map(async (script) => {
+        const lacks = await missingPath(script);
+        if (lacks) missing.set(script.id, lacks);
+      })
+    );
+    // A later check knows better.
+    if (check !== this.checks || isDeepStrictEqual(missing, this.missing)) return;
+    this.missing = missing;
+    this.changed.fire();
   }
 
   getChildren(node?: TreeNode): TreeNode[] {
@@ -50,13 +71,15 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
     }
     const { script } = node;
     const kind = scriptKind(script);
+    const missing = this.missing.get(script.id);
     const item = new vscode.TreeItem(script.name, vscode.TreeItemCollapsibleState.None);
     item.id = `s:${script.id}`;
-    item.description = kind.label;
+    item.description = missing ? 'Not found' : kind.label;
     const where = script.type === 'file' ? `\`${script.path}\`` : `\`${script.command}\` in \`${script.cwd}\``;
-    item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where].filter(Boolean).join('\n\n'));
-    item.iconPath = new vscode.ThemeIcon(script.type === 'file' ? 'play-circle' : 'terminal', tint(kind.hue));
-    item.contextValue = script.type === 'file' ? 'script' : 'command';
+    item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
+    item.iconPath = missing ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : new vscode.ThemeIcon(script.type === 'file' ? 'play-circle' : 'terminal', tint(kind.hue));
+    // The menus of package.json: a script that is missing can be edited or removed, not run or opened.
+    item.contextValue = missing ? 'missing' : script.type === 'file' ? 'script' : 'command';
     return item;
   }
 

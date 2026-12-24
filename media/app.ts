@@ -6,7 +6,7 @@ import type { ClientMessage, GroupView, HostMessage, KindView, RunView, ScriptVi
 import { defaultName, formOf, groupDialogHtml, hintHtml, newForm, previewKeyHtml, scriptDialogHtml, typeOf } from './dialogs.js';
 import type { ScriptForm } from './dialogs.js';
 import { button, esc, icon, lasted } from './html.js';
-import { boardHtml, emptyHtml, hueClass, menuHtml } from './keys.js';
+import { boardHtml, digitsOf, emptyHtml, hueClass, menuHtml } from './keys.js';
 import { barRows, suggestionsHtml } from './runBar.js';
 import type { BarRow } from './runBar.js';
 
@@ -76,7 +76,10 @@ function renderBoard(): void {
   const empty = !scripts.length && !groups.length;
   el('top').classList.toggle('hidden', empty);
   el('bar').classList.toggle('hidden', empty);
-  el('board').innerHTML = empty ? emptyHtml() : boardHtml({ groups, scripts, runs, collapsed });
+  const board = { groups, scripts, runs, collapsed };
+  const digits = digitsOf(board).size;
+  el('digits').textContent = digits ? `Press ${digits > 1 ? `1–${digits}` : '1'} to run` : '';
+  el('board').innerHTML = empty ? emptyHtml() : boardHtml(board);
 }
 
 // ---------- run bar ----------
@@ -403,7 +406,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '/') {
     e.preventDefault();
     bar().focus();
-  }
+  } else if (/^[1-9]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) document.querySelector<HTMLElement>(`[aria-keyshortcuts="${e.key}"]`)?.click();
 });
 
 window.addEventListener('scroll', closeMenu, { passive: true });
@@ -468,6 +471,7 @@ el('app').innerHTML = `<header id="top" class="top hidden">
   </div>
   <div id="suggestions" class="suggestions hidden"></div>
 </div>
+<p id="digits" class="digits"></p>
 <main id="board"></main>
 <div id="menu" class="menu hidden" role="menu"></div>
 <div id="modal-root"></div>

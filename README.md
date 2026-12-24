@@ -10,7 +10,7 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 
 ## Using it
 
-- **Open Scriptor**: the activity-bar icon, or the *Scriptor: Open Scriptor* command. Every script is a key: press it, and it runs. The edge of a key has the color of its group, and a group folds when you press its name.
+- **Open Scriptor**: the activity-bar icon, or the *Scriptor: Open Scriptor* command. Every script is a key: press it, and it runs. The edge of a key has the color of its group, and a group folds when you press its name. The first nine keys in sight have a digit: `1`–`9` press them.
 - **Run bar**: `/` takes you there. Type a name, then any arguments, and press Enter: `deploy --env staging`. A part of a name, of a path or of a description finds the script too, and the exact line is shown before it goes to the terminal. A mistyped name is only corrected, never run.
 - **Add**: paste the path of a script file (`~` works, or pick it with *Browse*), or type any command line (`npm run dev`, `make test`, `docker compose up -d`). Scriptor sees which one it is and says so; the link next to it changes that. A command also needs the folder it runs in. The name is optional: it defaults to the file name or the command.
 

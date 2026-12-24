@@ -15,6 +15,8 @@
   type ScriptForm = Omit<ScriptDraft, 'id'>;
   type Modal = { kind: 'script'; script: ScriptView | null; form: ScriptForm } | { kind: 'group'; group: GroupView | null };
   let modal: Modal | null = null;
+  /** What had the focus when the dialog was opened; it gets it back. */
+  let opener: HTMLElement | null = null;
 
   // ---------- helpers ----------
 
@@ -54,6 +56,22 @@
   const icon = (name: string): string => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ''}</svg>`;
   const iconButton = (action: string, id: string, name: string, label: string, extra = ''): string =>
     `<button class="icon-btn ${extra}" data-action="${action}" data-id="${esc(id)}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
+
+  /**
+   * Runs a change that redraws the button in focus, then puts the focus on its new copy. Not when the page itself has
+   * no focus: after a run it belongs to the terminal.
+   */
+  function keepFocus(redraw: () => void): void {
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    redraw();
+    if (focused && !focused.isConnected && document.hasFocus()) focusCopy(focused);
+  }
+
+  /** Focuses the button on the page that does what `button` did before it was redrawn. */
+  function focusCopy(button: HTMLElement): void {
+    const { action, id } = button.dataset;
+    if (action) [...document.querySelectorAll<HTMLElement>('[data-action]')].find((b) => b.dataset['action'] === action && b.dataset['id'] === id)?.focus({ preventScroll: true });
+  }
 
   const persist = (): void => api.setState({ collapsed: [...collapsed] });
 
@@ -259,6 +277,7 @@
   }
 
   function openModal(next: Modal): void {
+    if (!modal) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal = next;
     const root = el('modal-root');
     root.innerHTML = `<div class="overlay" data-action="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${
@@ -272,6 +291,20 @@
   function closeModal(): void {
     modal = null;
     el('modal-root').innerHTML = '';
+    if (opener?.isConnected) opener.focus();
+    else if (opener) focusCopy(opener);
+    opener = null;
+  }
+
+  /** Tab goes round inside the dialog: from its last control to the first, and back. */
+  function trapTab(e: KeyboardEvent): void {
+    const controls = [...el('modal-root').querySelectorAll<HTMLElement>('button, input, select, textarea, summary')];
+    const [first, last] = [controls[0], controls.at(-1)];
+    const inside = el('modal-root').contains(document.activeElement);
+    const next = e.shiftKey ? (!inside || document.activeElement === first ? last : null) : !inside || document.activeElement === last ? first : null;
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
   }
 
   const value = (id: string): string => el<HTMLInputElement>(id).value;
@@ -326,7 +359,7 @@
       const id = t.dataset['id'] ?? '';
       if (!collapsed.delete(id)) collapsed.add(id);
       persist();
-      renderList();
+      keepFocus(renderList);
     },
     save,
     close: closeModal,
@@ -355,6 +388,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal) closeModal();
+    else if (e.key === 'Tab' && modal) trapTab(e);
     else if (e.key === 'Enter' && modal && e.target instanceof HTMLInputElement && e.target.type === 'text') save();
     else if (e.key === '/' && !modal && !(e.target instanceof HTMLInputElement)) {
       e.preventDefault();
@@ -369,7 +403,7 @@
         groups = m.groups;
         scripts = m.scripts;
         loaded = true;
-        renderList();
+        keepFocus(renderList);
         return;
       case 'picked': {
         // The dialog may have been closed, or switched to a command, while the file picker was open.
@@ -421,7 +455,7 @@
 <div id="modal-root"></div>
 <div id="toasts" aria-live="polite"></div>`;
 
-  // "Ran 5 min ago" ages while the page stays open; skip it while something in the list has focus.
-  setInterval(() => !modal && !el('list').contains(document.activeElement) && renderList(), 30000);
+  // "Ran 5 min ago" ages while the page stays open; skip it while the tooltip of a focused name is open.
+  setInterval(() => !modal && !el('list').querySelector('h3:focus') && keepFocus(renderList), 30000);
   api.postMessage({ type: 'ready' });
 })();

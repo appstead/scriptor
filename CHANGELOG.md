@@ -1,3 +1,12 @@
+## [0.4.0](https://github.com/appstead/scriptor/compare/scriptor-v0.3.1...scriptor-v0.4.0) (2026-12-24)
+
+### Features
+
+* copy a keybinding for a script ([7cacdd0](https://github.com/appstead/scriptor/commit/7cacdd0e375f472c308f6ffe8955897ac0bbc482))
+* **library:** keep favorite scripts on top ([10a57a5](https://github.com/appstead/scriptor/commit/10a57a543d603f7af146e3da3a0f76379a0df181))
+* **run:** ask before running a script marked as risky ([e077a25](https://github.com/appstead/scriptor/commit/e077a25d378e9ed9daf990cb2fb4665859272169))
+* **run:** run the last script again ([e1cf103](https://github.com/appstead/scriptor/commit/e1cf1030af8bafde9e7f6a4411b1d4cc57408816))
+
 ## [0.3.1](https://github.com/appstead/scriptor/compare/scriptor-v0.3.0...scriptor-v0.3.1) (2026-12-24)
 
 ### Bug Fixes

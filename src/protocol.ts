@@ -19,8 +19,8 @@ export interface ScriptView {
   args: string;
   cwd: string;
   lastRunAt: number;
-  /** The file, or the folder of a command, is not on disk any more. */
-  missing: boolean;
+  /** The path the script needs that is not on disk any more, or null. */
+  missing: string | null;
   /** What the extension of the file means: `Python`, `PY`, a hue; `Command` for a command. */
   kind: { label: string; short: string; hue: Hue };
   /** What runs it when no interpreter is set, e.g. `python3`; empty when the file is run itself. */

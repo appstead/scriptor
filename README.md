@@ -17,7 +17,7 @@ A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and mor
 
 Scriptor also works in a folder you have not trusted (Restricted Mode): VS Code asks whether you trust the folder before it opens a terminal there.
 
-Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file is gone, or a command whose folder is gone, is marked *Not found*.
+Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file or working directory is gone, or a command whose folder is gone, is marked *Not found*.
 
 ## How a script is run
 

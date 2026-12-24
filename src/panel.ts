@@ -1,16 +1,14 @@
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
-import * as fs from 'fs';
 import * as os from 'os';
-import { expandHome, interpreterOf, locationOf, scriptKind } from './core/command';
+import { expandHome, interpreterOf, scriptKind } from './core/command';
 import { saveGroup, saveScript, validateGroup, validateScript } from './core/library';
 import type { GroupId, ScriptId } from './core/types';
 import { parseClientMessage } from './protocol';
 import type { ClientMessage, GroupView, HostMessage, ScriptView } from './protocol';
 import type { Actions } from './actions';
+import { missingPath } from './disk';
 import type { Store } from './store';
-
-const exists = (file: string): Promise<boolean> => fs.promises.access(file).then(() => true, () => false);
 
 /** The Scriptor dashboard: one panel for the whole window. */
 export class DashboardPanel {
@@ -62,7 +60,7 @@ export class DashboardPanel {
 
   private async sendState(): Promise<void> {
     const { groups, scripts } = this.store.get();
-    const missing = await Promise.all(scripts.map(async (s) => !(await exists(locationOf(s)))));
+    const missing = await Promise.all(scripts.map(missingPath));
     const groupViews: GroupView[] = groups.map((g) => ({ id: g.id, name: g.name, hue: g.hue }));
     const scriptViews: ScriptView[] = scripts.map((s, i) => {
       const kind = scriptKind(s);
@@ -78,7 +76,7 @@ export class DashboardPanel {
         args: s.args,
         cwd: s.cwd,
         lastRunAt: s.lastRunAt,
-        missing: missing[i] ?? false,
+        missing: missing[i] ?? null,
         kind: { label: kind.label, short: kind.short, hue: kind.hue },
         detected: s.type === 'file' ? interpreterOf({ path: s.path, interpreter: '' }, process.platform) ?? '' : '',
       };

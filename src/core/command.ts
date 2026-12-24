@@ -52,8 +52,11 @@ const COMMAND: FileKind = kind('Command', 'CMD', 'violet', () => null);
 /** What the card and the tree show for a script: the kind of its file, or `Command`. */
 export const scriptKind = (script: Pick<Script, 'type' | 'path'>): FileKind => (script.type === 'command' ? COMMAND : kindOf(script.path));
 
-/** The path that has to be on disk for the script to run: the file, or the folder of a command. */
+/** What the script is on disk: the file, or the folder of a command. */
 export const locationOf = (script: Pick<Script, 'type' | 'path' | 'cwd'>): string => (script.type === 'command' ? script.cwd : script.path);
+
+/** The paths that have to be on disk for the script to run: the file and its own working directory, or the folder of a command. */
+export const requiredPaths = (script: Pick<Script, 'type' | 'path' | 'cwd'>): string[] => [script.type === 'file' ? script.path : '', script.cwd].filter(Boolean);
 
 /** The folder the terminal opens in. */
 export const workDirOf = (script: Pick<Script, 'path' | 'cwd'>): string => script.cwd || path.dirname(script.path);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCommand, expandHome, interpreterOf, kindOf, locationOf, quote, scriptKind, shellKind, workDirOf } from '../src/core/command';
+import { buildCommand, expandHome, interpreterOf, kindOf, locationOf, quote, requiredPaths, scriptKind, shellKind, workDirOf } from '../src/core/command';
 
 const script = (path: string, extra: { interpreter?: string; args?: string } = {}) => ({ type: 'file' as const, path, command: '', interpreter: '', args: '', ...extra });
 const command = (line: string, cwd: string) => ({ type: 'command' as const, path: '', command: line, interpreter: '', args: '', cwd });
@@ -69,4 +69,10 @@ test('a command runs in its folder, is checked by it and shows as Command', () =
   assert.equal(workDirOf(f), '/x');
   assert.equal(locationOf(f), '/x/a.py');
   assert.equal(scriptKind(f).label, 'Python');
+});
+
+test('a script needs its file and its own working directory, a command its folder', () => {
+  assert.deepEqual(requiredPaths({ ...script('/x/a.py'), cwd: '' }), ['/x/a.py']);
+  assert.deepEqual(requiredPaths({ ...script('/x/a.py'), cwd: '/data' }), ['/x/a.py', '/data']);
+  assert.deepEqual(requiredPaths(command('npm test', '/app')), ['/app']);
 });

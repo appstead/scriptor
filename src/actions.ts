@@ -1,12 +1,10 @@
 import * as vscode from 'vscode';
-import * as fs from 'fs';
 import * as os from 'os';
 import { buildCommand, locationOf, shellKind, workDirOf } from './core/command';
 import { markRun, removeGroup, removeScript } from './core/library';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
+import { missingPath } from './disk';
 import type { Store } from './store';
-
-const exists = (file: string): Promise<boolean> => fs.promises.access(file).then(() => true, () => false);
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
 export class Actions {
@@ -25,9 +23,9 @@ export class Actions {
     const scripts = ids.map((id) => this.script(id)).filter((s): s is Script => !!s);
     const started: ScriptId[] = [];
     for (const [i, script] of scripts.entries()) {
-      const location = locationOf(script);
-      if (!(await exists(location))) {
-        vscode.window.showErrorMessage(`Scriptor: "${script.name}" was not found at ${location}.`);
+      const missing = await missingPath(script);
+      if (missing) {
+        vscode.window.showErrorMessage(`Scriptor: "${script.name}" cannot run, ${missing} was not found.`);
         continue;
       }
       const terminal = vscode.window.createTerminal({ name: `▶ ${script.name}`, cwd: workDirOf(script), iconPath: new vscode.ThemeIcon('play-circle') });

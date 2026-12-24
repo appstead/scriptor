@@ -67,7 +67,7 @@
   function cardHtml(s: ScriptView): string {
     const isFile = s.type === 'file';
     const run = s.missing
-      ? `<button class="run" disabled title="${isFile ? 'The file is not on disk' : 'The folder is not on disk'}">${icon('play')}Run</button>`
+      ? `<button class="run" disabled title="${esc(s.missing)} is not on disk">${icon('play')}Run</button>`
       : `<button class="run" data-action="run" data-id="${esc(s.id)}" title="Run in a terminal">${icon('play')}Run</button>`;
     return `<article class="card h-${s.kind.hue}${s.missing ? ' missing' : ''}">
   <div class="card-top">

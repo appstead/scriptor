@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forgetAllArgs, forgetArgs, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
@@ -104,4 +104,13 @@ test('rememberArgs keeps the last ten, the newest first and each once', () => {
 test('parseLibrary gives an old script an empty history and cleans a broken one', () => {
   const lib = parseLibrary({ scripts: [{ id: 'a', path: '/a.sh' }, { id: 'b', path: '/b.sh', recentArgs: 'x' }, { id: 'c', path: '/c.sh', recentArgs: ['-a', 5, '', '-a', '-b'] }] });
   assert.deepEqual(lib.scripts.map((s) => s.recentArgs), [[], [], ['-a', '-b']]);
+});
+
+test('addScripts skips what the library has, and what is given twice', () => {
+  const dev = draftOf({ type: 'command', command: 'npm run dev', cwd: '/app' });
+  let lib = addScripts({ groups: [], scripts: [] }, [draftOf({ path: '/a.sh' }), dev], ids);
+  lib = addScripts(lib, [draftOf({ path: '/a.sh' }), draftOf({ path: '/b.sh' }), draftOf({ path: '/b.sh' }), dev, { ...dev, cwd: '/other' }], ids);
+  assert.deepEqual(lib.scripts.map((s) => [s.path || s.command, s.cwd]), [['/a.sh', ''], ['npm run dev', '/app'], ['/b.sh', ''], ['npm run dev', '/other']]);
+  assert.equal(findSame(lib, dev)?.id, lib.scripts[1]?.id);
+  assert.equal(findSame(lib, draftOf({ path: '/c.sh' })), undefined);
 });

@@ -41,6 +41,12 @@ const KINDS: Readonly<Record<string, FileKind>> = {
 
 const extensionOf = (file: string): string => path.extname(file).slice(1).toLowerCase();
 
+/** The extensions Scriptor knows how to run, without the dot; the Explorer menus in package.json list the same. */
+export const KNOWN_EXTENSIONS: readonly string[] = Object.keys(KINDS);
+
+/** A script by its extension; a `.d.ts` only describes types. */
+export const isKnownFile = (file: string): boolean => KNOWN_EXTENSIONS.includes(extensionOf(file)) && !/\.d\.ts$/i.test(file);
+
 /** What Scriptor knows about a file; any other file is run itself. */
 export function kindOf(file: string): FileKind {
   const ext = extensionOf(file);

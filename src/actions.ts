@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
-import { forgetAllArgs, forgetArgs, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
+import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
@@ -43,6 +43,31 @@ export class Actions {
     if (args === undefined) return;
     const started = await this.start([{ script, args }]);
     if (started.length) await this.store.update((lib) => rememberArgs(markRun(lib, started, Date.now()), id, args));
+  }
+
+  /** Runs the files without adding them; one that is in the library runs as it is set up there. */
+  async runFiles(files: readonly string[]): Promise<void> {
+    const drafts = files.map((file) => draftOf({ path: file }));
+    const known = drafts.map((draft) => findSame(this.store.get(), draft)).filter((s): s is Script => !!s);
+    const others = addScripts(emptyLibrary(), drafts).scripts.filter((s) => !findSame(this.store.get(), s));
+    const started = await this.start([...known, ...others].map((script) => ({ script, args: script.args })));
+    if (known.some((s) => started.includes(s.id))) await this.store.update((lib) => markRun(lib, started, Date.now()));
+  }
+
+  async addFiles(files: readonly string[]): Promise<void> {
+    const before = this.store.get().scripts.length;
+    await this.store.update((lib) => addScripts(lib, files.map((file) => draftOf({ path: file }))));
+    const added = this.store.get().scripts.slice(before);
+    const [first] = added;
+    if (!first) {
+      vscode.window.showInformationMessage(files.length === 1 ? 'This file is already in Scriptor.' : 'These files are already in Scriptor.');
+    } else if (added.length === 1) {
+      const edit = await vscode.window.showInformationMessage(`Added "${first.name}" to Scriptor.`, 'Edit');
+      if (edit) await vscode.commands.executeCommand('scriptor.editScript', first.id);
+    } else {
+      const open = await vscode.window.showInformationMessage(`Added ${added.length} scripts to Scriptor.`, 'Open Scriptor');
+      if (open) await vscode.commands.executeCommand('scriptor.open');
+    }
   }
 
   async clearArgsHistory(): Promise<void> {

@@ -92,6 +92,16 @@
         "icon": "$(add)"
       },
       {
+        "command": "scriptor.addFile",
+        "title": "Add to Scriptor",
+        "category": "Scriptor"
+      },
+      {
+        "command": "scriptor.runFile",
+        "title": "Run in Scriptor",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.addGroup",
         "title": "New Group…",
         "category": "Scriptor",
@@ -237,6 +247,14 @@
       ],
       "commandPalette": [
         {
+          "command": "scriptor.addFile",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.runFile",
+          "when": "false"
+        },
+        {
           "command": "scriptor.editScript",
           "when": "false"
         },
@@ -259,6 +277,30 @@
         {
           "command": "scriptor.removeGroup",
           "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "scriptor.runFile",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
+          "group": "scriptor@1"
+        },
+        {
+          "command": "scriptor.addFile",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
+          "group": "scriptor@2"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "scriptor.runFile",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i",
+          "group": "scriptor@1"
+        },
+        {
+          "command": "scriptor.addFile",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i",
+          "group": "scriptor@2"
         }
       ]
     }

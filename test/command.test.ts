@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCommand, expandHome, interpreterOf, kindOf, locationOf, needsDashes, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { KNOWN_EXTENSIONS, buildCommand, expandHome, interpreterOf, isKnownFile, kindOf, locationOf, needsDashes, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
 
 const script = (path: string, extra: { interpreter?: string } = {}) => ({ type: 'file' as const, path, command: '', interpreter: '', ...extra });
 const command = (line: string, cwd: string) => ({ type: 'command' as const, path: '', command: line, interpreter: '', cwd });
@@ -92,4 +94,16 @@ test('summaryOf reads as the file or the command with its arguments', () => {
 test('needsDashes is about npm scripts that have no -- yet', () => {
   for (const c of ['npm run dev', ' npm  test', 'npm start']) assert.equal(needsDashes(c), true, c);
   for (const c of ['npm run dev -- --port 1', 'npm run dev --', 'npm install', 'pnpm run dev', 'yarn dev', 'make', '']) assert.equal(needsDashes(c), false, c);
+});
+
+test('the menus of the Explorer and the editor tabs are shown for the files Scriptor knows', () => {
+  // From dist/test.
+  const manifest: unknown = JSON.parse(readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  const lists = [...JSON.stringify(manifest).matchAll(/resourceExtname =~ \/\^\\\\\.\(([\w|]+)\)\$\/i/g)].map((m) => m[1]);
+  assert.deepEqual(lists, Array(4).fill(KNOWN_EXTENSIONS.join('|')));
+});
+
+test('isKnownFile goes by the extension and leaves type declarations out', () => {
+  for (const file of ['/x/a.sh', '/x/a.PY', 'C:\\x\\a.ps1', '/x/a.ts']) assert.equal(isKnownFile(file), true, file);
+  for (const file of ['/x/a.txt', '/x/tool', '/x/a.d.ts', '/x/sh']) assert.equal(isKnownFile(file), false, file);
 });

@@ -3,7 +3,7 @@ import { Store } from './src/store';
 import { Actions } from './src/actions';
 import { ScriptTree } from './src/tree';
 import { DashboardPanel } from './src/panel';
-import { summaryOf } from './src/core/command';
+import { isKnownFile, summaryOf } from './src/core/command';
 import type { TreeNode } from './src/tree';
 import type { GroupId, ScriptId } from './src/core/types';
 
@@ -13,6 +13,13 @@ type Arg = string | TreeNode | undefined;
 const isNode = (arg: Arg): arg is TreeNode => typeof arg === 'object';
 const scriptIdOf = (arg: Arg): ScriptId | undefined => (typeof arg === 'string' ? (arg as ScriptId) : isNode(arg) && arg.kind === 'script' ? arg.script.id : undefined);
 const groupIdOf = (arg: Arg): GroupId | undefined => (typeof arg === 'string' ? (arg as GroupId) : isNode(arg) && arg.kind === 'group' ? arg.group.id : undefined);
+
+/** The files a menu of the Explorer or of an editor tab is about: the one clicked, or all that are selected with it. */
+const filesOf = (clicked: unknown, selected: unknown): string[] =>
+  (Array.isArray(selected) ? selected : [clicked])
+    .filter((uri): uri is vscode.Uri => uri instanceof vscode.Uri && uri.scheme === 'file')
+    .map((uri) => uri.fsPath)
+    .filter(isKnownFile);
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
@@ -52,6 +59,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const on = (command: string, run: (arg: Arg) => unknown): vscode.Disposable => vscode.commands.registerCommand(command, run);
 
+  const onFiles = (command: string, run: (files: string[]) => unknown): vscode.Disposable =>
+    vscode.commands.registerCommand(command, (clicked: unknown, selected: unknown) => {
+      const files = filesOf(clicked, selected);
+      return files.length ? run(files) : vscode.window.showInformationMessage('Scriptor cannot run files of this type.');
+    });
+
   context.subscriptions.push(
     store,
     tree,
@@ -65,6 +78,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     on('scriptor.open', () => dashboard()),
     on('scriptor.addScript', (arg) => dashboard({ type: 'addScript', groupId: groupIdOf(arg) ?? null })),
+    onFiles('scriptor.addFile', (files) => actions.addFiles(files)),
+    onFiles('scriptor.runFile', (files) => actions.runFiles(files)),
     on('scriptor.addGroup', () => dashboard({ type: 'addGroup' })),
     on('scriptor.run', async (arg) => {
       const id = scriptIdOf(arg) ?? (await pickScript('Run which script?'));

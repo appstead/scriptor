@@ -10,6 +10,7 @@ A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and mor
   - *Command*: type any command line (`npm run dev`, `make test`, `docker compose up -d`) and choose the folder it runs in. The name defaults to the command.
 
   *Default arguments* are added to every plain *Run*. Choose a group if you want one.
+- **From the Explorer**: right-click a script file, or its editor tab, and choose *Add to Scriptor* or *Run in Scriptor*. The second runs the file without adding it; a file you have already added runs with its own interpreter and arguments. Several selected files work too.
 - **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal.
 - **Run**: opens a terminal named after the script, in the script's folder (or the command's folder), and types the command. Each run is a new terminal, so a running server is never interrupted.
 - **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. It is on the card next to *Run*, in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).

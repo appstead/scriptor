@@ -96,6 +96,31 @@ export function saveScript(lib: Library, draft: ScriptDraft, makeId: MakeId = uu
   return { ...lib, scripts: existing ? lib.scripts.map((s) => (s === existing ? script : s)) : [...lib.scripts, script] };
 }
 
+/** A draft with only what matters filled in. */
+export const draftOf = (fields: Partial<ScriptDraft>): ScriptDraft => ({
+  id: null,
+  type: 'file',
+  name: '',
+  path: '',
+  command: '',
+  description: '',
+  groupId: null,
+  interpreter: '',
+  args: '',
+  cwd: '',
+  ...fields,
+});
+
+type Target = Pick<Script, 'type' | 'path' | 'command' | 'cwd'>;
+const sameTarget = (a: Target, b: Target): boolean => a.type === b.type && (a.type === 'file' ? a.path === b.path : a.command === b.command && a.cwd === b.cwd);
+
+/** The script that already runs the same file, or the same command in the same folder. */
+export const findSame = (lib: Library, target: Target): Script | undefined => lib.scripts.find((s) => sameTarget(s, target));
+
+/** Adds the scripts the library does not have yet. */
+export const addScripts = (lib: Library, drafts: readonly ScriptDraft[], makeId: MakeId = uuid): Library =>
+  drafts.reduce((all, draft) => (findSame(all, draft) ? all : saveScript(all, draft, makeId)), lib);
+
 export const removeScript = (lib: Library, id: ScriptId): Library => ({ ...lib, scripts: lib.scripts.filter((s) => s.id !== id) });
 
 export function saveGroup(lib: Library, draft: GroupDraft, makeId: MakeId = uuid): Library {

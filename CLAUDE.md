@@ -1,0 +1,55 @@
+# scriptor
+
+Scriptor: a VS Code extension that keeps scripts (`.sh`, `.js`, `.py` and more) and commands (`npm run dev` in a folder) in one place, in groups, and runs each one in a terminal with a click. One package, no runtime dependencies; a tree in the activity bar and a dashboard webview. What the user sees is described in `README.md`: keep it in step with the commands in `package.json` and the table of file types in `src/core/command.ts`.
+
+It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo with its history and release tags.
+
+| Path | What |
+|---|---|
+| `extension.ts` | only wires `activate()`: commands, the tree view, the quick picks, disposables |
+| `src/store.ts` | `Store`: the library in `globalState`, and the event that it changed |
+| `src/actions.ts` | `Actions`: run, open, reveal, remove, pick a file; the tree, the commands and the dashboard all go through it |
+| `src/tree.ts` | `ScriptTree`: the *Scripts* view |
+| `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
+| `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed) |
+| `media/app.ts`, `media/app.css` | the dashboard page; `media/globals.d.ts` brings it the types of `src/` |
+| `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
+| `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
+
+**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table and a test.
+
+**The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. `Store` reads it once, at activation, so two open windows do not see each other's edits and the last one to save wins.
+
+**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css` and the script with the nonce: no inline styles or handlers. Files on disk are never changed or deleted; removing a script only takes it out of the library.
+
+## Build
+
+Node 22.14 or newer. `npm ci`, then `npm run build | typecheck | lint | test`. TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the dashboard (`dist/media/app.js`). `npm test` builds, then runs `node --test dist/test/*.test.js`. F5 runs the extension in a development window (build first).
+
+A new file in the root ends up in the `.vsix` unless `.vscodeignore` lists it.
+
+## Rules and skills
+
+| File | Covers |
+|---|---|
+| `.claude/rules/git.md` | commit format, GitHub account, semantic-release behaviour (no manual version/CHANGELOG edits), no AI attribution |
+| `.claude/rules/typescript.md` | strict tsconfig, no `any`, the boundaries of this repo, branded IDs |
+| `.claude/rules/principles.md` | SOLID/KISS/DRY/YAGNI applied to the extension: thin `extension.ts`, edges as arguments, disposables |
+| `.claude/skills/ts-performance` | extension-host hot paths: cheap activation, no `*Sync` in the host, library updates, dashboard messaging |
+
+`principles.md` and `typescript.md` apply to every `.ts`. `ts-performance` is loaded only for the hot paths listed in its description, and readability wins elsewhere.
+
+The only git hook is husky's `commit-msg` (`.husky/commit-msg`), which strips AI-attribution trailers from commit messages. `npm install` activates it through the `prepare` script, so run it once after cloning. CI (`ci.yml`) and releases (`release.yml`) are paused (`workflow_dispatch` only): run the checks locally and verify PR titles by hand.
+
+## Writing code
+
+Hold every change to `typescript.md` and `principles.md`:
+- Match the surrounding style (naming, comment density).
+- Data from outside arrives as `unknown` and is narrowed once, at the boundary: the saved library, dashboard messages. Downstream code sees one shape.
+- Dashboard messages are typed in `src/protocol.ts`: a `ClientMessage` / `HostMessage` union, `parseClientMessage` on the host side, an exhaustive `switch` with a `never` default on both sides.
+- Functions with 3+ positional parameters take an options object.
+- Pure logic goes in `src/core/` and does not import `vscode`, so it is tested with `node --test` against the build. Edges (platform, shell, home folder, time, new ids) come in as arguments. Keep `extension.ts` thin.
+- No `*Sync` I/O in the extension host (`ts-performance`).
+- Add a test in `test/` for logic changes.
+- Delete dead code. No flags or parameters "for the future".

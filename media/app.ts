@@ -371,14 +371,14 @@
         loaded = true;
         renderList();
         return;
-      case 'picked':
-        if (m.target === 'file') {
-          el<HTMLInputElement>('f-path').value = m.path;
-          el<HTMLInputElement>('f-name').placeholder = basename(m.path);
-        } else {
-          el<HTMLInputElement>('f-cwd').value = m.path;
-        }
+      case 'picked': {
+        // The dialog may have been closed, or switched to a command, while the file picker was open.
+        const input = document.getElementById(m.target === 'file' ? 'f-path' : 'f-cwd');
+        if (!(input instanceof HTMLInputElement)) return;
+        input.value = m.path;
+        if (m.target === 'file') el<HTMLInputElement>('f-name').placeholder = basename(m.path);
         return;
+      }
       case 'addScript':
         return openModal({ kind: 'script', script: null, form: formOf(null, m.groupId) });
       case 'addGroup':

@@ -20,7 +20,7 @@ import type { Store } from './store';
 interface Run {
   script: Script;
   args: string;
-  /** Values already chosen for what the line asks for. */
+  /** Values already chosen for what the line asks for: those are not asked again. */
   answers?: ReadonlyMap<string, string>;
 }
 
@@ -32,6 +32,9 @@ export interface Removal {
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
 export class Actions {
+  /** The last script started in this window, with what it was given. In memory only: a value asked for may be a secret. */
+  private last: Run | undefined;
+
   constructor(
     private readonly store: Store,
     private readonly runs: Runs,
@@ -75,6 +78,15 @@ export class Actions {
     if (!script) return;
     const started = await this.start([{ script, args: script.args, answers: new Map([[name, value]]) }]);
     if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+  }
+
+  /** Runs the last script again with the same arguments and values; false when nothing was run in this window yet. */
+  async runLast(): Promise<boolean> {
+    if (!this.last) return false;
+    const { script } = this.last;
+    const started = await this.start([{ ...this.last, script: this.script(script.id) ?? script }]);
+    if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+    return true;
   }
 
   async forgetArgs(id: ScriptId, args: string): Promise<void> {
@@ -162,7 +174,7 @@ export class Actions {
    * asked for before the first terminal opens, so a cancelled question starts none.
    */
   private async start(runs: readonly Run[]): Promise<ScriptId[]> {
-    const ready: { script: Script; line: string; args: string }[] = [];
+    const ready: { run: Run; line: string; filled: string }[] = [];
     for (const run of runs) {
       const problem = await this.problemOf(run);
       if (problem) {
@@ -171,12 +183,14 @@ export class Actions {
       }
       const typed = await this.lineOf(run);
       if (!typed) return [];
-      ready.push({ script: run.script, ...typed });
+      ready.push(typed);
     }
-    for (const [i, { script, line, args }] of ready.entries()) {
-      this.runs.start({ id: script.id, name: script.name, cwd: workDirOf(script), line, args, keepFocus: i < ready.length - 1 });
+    for (const [i, { run, line, filled }] of ready.entries()) {
+      const { script } = run;
+      this.runs.start({ id: script.id, name: script.name, cwd: workDirOf(script), line, args: filled, keepFocus: i < ready.length - 1 });
+      this.last = run;
     }
-    return ready.map(({ script }) => script.id);
+    return ready.map(({ run }) => run.script.id);
   }
 
   /** What the run needs and does not have, or null. */
@@ -190,15 +204,16 @@ export class Actions {
     return null;
   }
 
-  /** The line to type and the arguments in it, with the values it asks for; undefined when the user cancelled. */
-  private async lineOf({ script, args, answers = new Map() }: Run): Promise<{ line: string; args: string } | undefined> {
+  /** The line to type and the arguments in it, with the values it asks for, and the run that has them; undefined when the user cancelled. */
+  private async lineOf({ script, args, answers = new Map() }: Run): Promise<{ run: Run; line: string; filled: string } | undefined> {
     const shell = shellKind(vscode.env.shell);
     const { file = '', workspaceFolder = '' } = openPaths();
     const inputs = await askInputs({ title: `Run "${script.name}"`, inputs: findPlaceholders(`${script.command} ${args}`).inputs, answers });
     if (!inputs) return undefined;
     const values = { inputs, file: quote(file, shell), workspaceFolder: quote(workspaceFolder, shell) };
     const filled = fillPlaceholders(args, values);
-    return { line: buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: filled, shell, platform: process.platform }), args: filled };
+    const line = buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: filled, shell, platform: process.platform });
+    return { run: { script, args, answers: inputs }, line, filled };
   }
 
   /** Runs the scripts of the group that are in sight, except those that are running already. */

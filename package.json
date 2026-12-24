@@ -154,6 +154,11 @@
         "icon": "$(play)"
       },
       {
+        "command": "scriptor.runLast",
+        "title": "Run Last Script",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.runWithArgs",
         "title": "Run with Arguments…",
         "category": "Scriptor"

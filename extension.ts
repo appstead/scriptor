@@ -118,6 +118,11 @@ export function activate(context: vscode.ExtensionContext): void {
       const id = scriptIdOf(arg) ?? (await pickScript('Run which script?'));
       if (id) await actions.run([id]);
     }),
+    on('scriptor.runLast', async () => {
+      if (await actions.runLast()) return;
+      const id = await pickScript('Nothing was run in this window yet. Run which script?');
+      if (id) await actions.run([id]);
+    }),
     on('scriptor.runWithArgs', async (arg) => {
       const id = scriptIdOf(arg) ?? (await pickScript('Run which script with arguments?'));
       if (id) await actions.runWithArgs(id);

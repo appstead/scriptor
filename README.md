@@ -37,6 +37,7 @@ It needs VS Code 1.93 or newer.
   ![The arguments of a script in the run bar: the default ones, the last used ones, or none](docs/images/arguments.png)
 - **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, remove.
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, open the file, reveal, remove.
+- **Run Last Script** in the Command Palette runs the last one again, with the same arguments and the same answers to what it asked. It is about this window, and forgets when the window closes; then it offers the list below.
 - **Run Script…** in the Command Palette runs any script from a quick pick: the favorites first, then the last five you ran, then the others.
 
 Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it is off: VS Code asks whether you trust the folder before it opens a terminal there.

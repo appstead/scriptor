@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, undoRemoval, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, setFavorite, undoRemoval, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
@@ -55,6 +55,16 @@ test('parseLibrary reads old entries as files and drops a command without a fold
     ],
   });
   assert.deepEqual(lib.scripts.map((s) => [s.id, s.type, s.name, s.args]), [['a', 'file', 'b.sh', ''], ['b', 'command', 'npm test', ''], ['d', 'command', 'make', 'all']]);
+});
+
+test('a favorite stays one when it is edited, and old libraries have none', () => {
+  const old = parseLibrary({ scripts: [{ id: 'a', path: '/a.sh' }, { id: 'b', path: '/b.sh', favorite: 'yes' }] });
+  assert.deepEqual(old.scripts.map((s) => s.favorite), [false, false]);
+  const lib = setFavorite(old, 'a' as ScriptId, true);
+  assert.deepEqual(lib.scripts.map((s) => s.favorite), [true, false]);
+  assert.deepEqual(saveScript(lib, draft({ id: 'a', path: '/c.sh' })).scripts.map((s) => [s.path, s.favorite]), [['/c.sh', true], ['/b.sh', false]]);
+  assert.deepEqual(parseLibrary(JSON.parse(JSON.stringify(lib))), lib);
+  assert.equal(setFavorite(lib, 'a' as ScriptId, false).scripts[0]?.favorite, false);
 });
 
 test('saveScript names the script after its file when no name is given', () => {

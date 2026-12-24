@@ -28,9 +28,9 @@ function tooltip(s: ScriptView): string {
   return [s.name, s.description, where, s.args && `Arguments: ${s.args}`, s.missing && `Not on disk: ${s.missing}`].filter(Boolean).join('\n');
 }
 
-/** The look of a key, without anything to press. */
-export const faceHtml = (opts: { name: string; command: string; note: string }): string =>
-  `<h3>${esc(opts.name)}</h3><code>${esc(opts.command)}</code><p>${opts.note}</p>`;
+/** The look of a key; `star` is the button next to the name, when it has one. */
+export const faceHtml = (opts: { name: string; command: string; note: string; star?: string }): string =>
+  `<div class="title"><h3>${esc(opts.name)}</h3>${opts.star ?? ''}</div><code>${esc(opts.command)}</code><p>${opts.note}</p>`;
 
 /** How the last run went, and when. */
 function noteOf(s: ScriptView, run: RunView | undefined): string {
@@ -58,27 +58,39 @@ type Digit = number | undefined;
 const shortcut = (digit: Digit): string => (digit ? ` aria-keyshortcuts="${digit}"` : '');
 const digitHtml = (digit: Digit): string => (digit ? `<span class="digit" aria-hidden="true">${digit}</span>` : '');
 
+const starHtml = (s: ScriptView): string =>
+  `<button class="star" data-action="favorite" data-id="${esc(s.id)}" aria-pressed="${s.favorite}" aria-label="Favorite" title="${s.favorite ? 'Remove from favorites' : 'Add to favorites'}">${icon(s.favorite ? 'starred' : 'star')}</button>`;
+
+interface KeyOptions {
+  script: ScriptView;
+  run: RunView | undefined;
+  digit: Digit;
+  /** Of its group: a favorite has it outside of the group too. */
+  hue: Hue | undefined;
+}
+
 /** A script that runs: its key stays down, and a press on it shows the terminal. */
-function liveKeyHtml(s: ScriptView, run: RunView, digit: Digit): string {
+function liveKeyHtml({ script: s, run, digit, hue }: KeyOptions & { run: RunView }): string {
   const id = esc(s.id);
   const { state } = run;
   const running = state.kind === 'running';
   const time = !running ? 'Starting' : state.stopping ? 'Stopping' : `<span data-since="${state.since}">${lasted(state.since)}</span>`;
-  const face = faceHtml({ name: s.name, command: commandOf({ ...s, args: run.args }), note: `<i class="lamp"></i>${time}` });
-  return `<article class="key live${choiceOf(s) ? ' wide' : ''}" data-key="${id}"><div class="cap">
+  const face = faceHtml({ name: s.name, command: commandOf({ ...s, args: run.args }), note: `<i class="lamp"></i>${time}`, star: starHtml(s) });
+  return `<article class="key live ${hueClass(hue)}${choiceOf(s) ? ' wide' : ''}" data-key="${id}"><div class="cap">
   <button class="press" data-action="show-terminal" data-id="${id}" title="${esc(tooltip(s))}\nRunning. Press to see its terminal" aria-label="${esc(s.name)} is running, show its terminal"${shortcut(digit)}></button>${digitHtml(digit)}
   <div class="face">${face}</div>
   <div class="tools">${iconButton('menu', s.id, 'more', 'More')}<button class="small-btn stop" data-action="stop" data-id="${id}" title="Press Ctrl+C in its terminal" aria-label="Stop ${esc(s.name)}">${icon('stop')}Stop</button></div>
 </div></article>`;
 }
 
-function keyHtml(s: ScriptView, run: RunView | undefined, digit: Digit): string {
-  if (run && isLive(run)) return liveKeyHtml(s, run, digit);
+function keyHtml(options: KeyOptions): string {
+  const { script: s, run, digit, hue } = options;
+  if (run && isLive(run)) return liveKeyHtml({ ...options, run });
   const id = esc(s.id);
-  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : noteOf(s, run) });
+  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : noteOf(s, run), star: starHtml(s) });
   const more = iconButton('menu', s.id, 'more', 'More');
   if (s.missing) {
-    return `<article class="key missing" data-key="${id}"><div class="cap">
+    return `<article class="key missing ${hueClass(hue)}" data-key="${id}"><div class="cap">
   <div class="face" title="${esc(tooltip(s))}">${face}</div>
   <div class="tools"><button class="small-btn" data-action="find" data-id="${id}">Find ${s.missing === s.path ? 'file' : 'folder'}</button>${more}</div>
 </div></article>`;
@@ -89,7 +101,7 @@ function keyHtml(s: ScriptView, run: RunView | undefined, digit: Digit): string 
         .map((o) => `<button data-action="run-choice" data-id="${id}" data-name="${esc(choice.name)}" data-value="${esc(o)}" title="Run with ${esc(o)}">${esc(o)}</button>`)
         .join('')}</div></div>`
     : '';
-  return `<article class="key${choice ? ' wide' : ''}" data-key="${id}"><div class="cap">
+  return `<article class="key ${hueClass(hue)}${choice ? ' wide' : ''}" data-key="${id}"><div class="cap">
   <button class="press" data-action="run" data-id="${id}" title="${esc(tooltip(s))}" aria-label="Run ${esc(s.name)}"${shortcut(digit)}></button>${digitHtml(digit)}
   <div class="face">${face}</div>${values}
   <div class="tools">${iconButton('run-with-args', s.id, 'args', 'Run with arguments')}${more}</div>
@@ -119,7 +131,7 @@ function sectionHtml({ title, group, scripts, runs, digits, open }: SectionOptio
     ${live < scripts.length ? quiet('run-group', 'play', live ? 'Run the rest' : 'Run all', `Run every script here${live ? ' that is not running' : ''}, each in its own terminal`) : ''}`
     : `<h2>${swatch}${heading}</h2>`;
   const body = scripts.length
-    ? `<div class="keys">${scripts.map((s) => keyHtml(s, runs.get(s.id), digits.get(s.id))).join('')}</div>`
+    ? `<div class="keys">${scripts.map((s) => keyHtml({ script: s, run: runs.get(s.id), digit: digits.get(s.id), hue: group?.hue })).join('')}</div>`
     : `<button class="blank" data-action="add-script" data-id="${esc(group?.id ?? '')}">${icon('plus')}Add the first script</button>`;
   return `<section class="group ${hueClass(group?.hue)}${open ? '' : ' folded'}"><header>${head}</header>${open ? body : ''}</section>`;
 }
@@ -134,9 +146,16 @@ export interface BoardOptions {
 
 /** The digits that press the first nine keys in sight, by the id of the script; what cannot be pressed has none. */
 export function digitsOf({ groups, scripts, runs, collapsed }: BoardOptions): Map<string, number> {
-  const inSight = [...groups.filter((g) => !collapsed.has(g.id)).map((g) => g.id), null].flatMap((id) => scripts.filter((s) => s.groupId === id));
-  const pressable = inSight.filter((s) => !s.missing || isLive(runs.get(s.id)));
+  const open = [...groups.filter((g) => !collapsed.has(g.id)).map((g) => g.id), null];
+  const inSight = new Set([...scripts.filter((s) => s.favorite), ...open.flatMap((id) => scripts.filter((s) => s.groupId === id))]);
+  const pressable = [...inSight].filter((s) => !s.missing || isLive(runs.get(s.id)));
   return new Map(pressable.slice(0, 9).map((s, i) => [s.id, i + 1]));
+}
+
+/** Above the groups, each key in the colour of its own. */
+function favoritesHtml({ groups, scripts, runs }: BoardOptions, digits: ReadonlyMap<string, number>): string {
+  const keys = scripts.filter((s) => s.favorite).map((s) => keyHtml({ script: s, run: runs.get(s.id), digit: digits.get(s.id), hue: groups.find((g) => g.id === s.groupId)?.hue }));
+  return keys.length ? `<section class="group favorites"><header><h2>${icon('starred')}Favorites<span class="count">${keys.length}</span></h2></header><div class="keys">${keys.join('')}</div></section>` : '';
 }
 
 export function boardHtml(board: BoardOptions): string {
@@ -144,6 +163,7 @@ export function boardHtml(board: BoardOptions): string {
   const digits = digitsOf(board);
   const loose = scripts.filter((s) => !s.groupId);
   return [
+    favoritesHtml(board, digits),
     ...groups.map((group) => sectionHtml({ title: group.name, group, scripts: scripts.filter((s) => s.groupId === group.id), runs, digits, open: !collapsed.has(group.id) })),
     loose.length ? sectionHtml({ title: groups.length ? 'No group' : 'Scripts', group: null, scripts: loose, runs, digits, open: true }) : '',
     `<button class="quiet new-group" data-action="add-group">${icon('plus')}New group</button>`,
@@ -167,6 +187,7 @@ export function menuHtml(s: ScriptView, run: RunView | undefined): string {
     live ? item('stop', 'stop', 'Stop') : '',
     run?.open ? '<hr>' : '',
     s.missing ? '' : item('run-with-args', 'args', 'Run with arguments', live ? 'One more, in a new terminal' : ''),
+    s.favorite ? item('favorite', 'starred', 'Remove from favorites') : item('favorite', 'star', 'Add to favorites'),
     item('edit-script', 'pencil', 'Edit'),
     !s.missing && s.type === 'file' ? item('open-file', 'file', 'Open file') : '',
     s.missing ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),

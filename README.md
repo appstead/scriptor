@@ -16,7 +16,8 @@ It needs VS Code 1.93 or newer.
 
 ## Using it
 
-- **Open Scriptor**: the activity-bar icon, or the *Scriptor: Open Scriptor* command. Every script is a key: press it, and it runs. The edge of a key has the color of its group, and a group folds when you press its name. The first nine keys in sight have a digit: `1`–`9` press them.
+- **Open Scriptor**: the activity-bar icon, or the *Scriptor: Open Scriptor* command. Every script is a key: press it, and it runs. The edge of a key has the color of its group, and a group folds when you press its name. The first nine scripts in sight have a digit: `1`–`9` press them.
+- **Favorites**: the star next to the name of a script, or *Add to Favorites* on a right-click, puts it on top, on the dashboard and in the sidebar. It stays in its group too, and *Run Script…* offers it first.
 - **Run bar**: `/` takes you there. Type a name, then any arguments, and press Enter: `deploy --env staging`. A part of a name, of a path or of a description finds the script too, and the exact line is shown before it goes to the terminal. A mistyped name is only corrected, never run.
 - **One project or all**: with a folder open, the tabs above the keys choose between the scripts of this project and all of them; the funnel on top of the *Scripts* view does the same. A script is of the project when its file, or the folder it runs in, is inside the open folder. Each project remembers its choice, and shows everything until you make one. *Run all* and *Stop* of a group are only for what is in sight.
 - **Add**: paste the path of a script file (`~` works, or pick it with *Browse*), or type any command line (`npm run dev`, `make test`, `docker compose up -d`). Scriptor sees which one it is and says so; the link next to it changes that. A command also needs the folder it runs in. The name is optional: it defaults to the file name or the command.
@@ -36,7 +37,7 @@ It needs VS Code 1.93 or newer.
   ![The arguments of a script in the run bar: the default ones, the last used ones, or none](docs/images/arguments.png)
 - **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, remove.
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, open the file, reveal, remove.
-- **Run Script…** in the Command Palette runs any script from a quick pick.
+- **Run Script…** in the Command Palette runs any script from a quick pick: the favorites first, then the last five you ran, then the others.
 
 Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it is off: VS Code asks whether you trust the folder before it opens a terminal there.
 

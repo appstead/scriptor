@@ -72,8 +72,10 @@ function focusCopy(old: HTMLElement): void {
   const same = (b: HTMLElement): boolean => b.dataset['action'] === action && b.dataset['id'] === id && b.dataset['value'] === chosen;
   // Stop is gone once the script is over, and so is a choice while it runs: then the key itself.
   const key = (b: HTMLElement): boolean => b.classList.contains('press') && b.dataset['id'] === id;
+  // A favorite has two keys: the focus stays on the one it was on, while that is there.
+  const onTop = (b: HTMLElement): boolean => b.closest('.favorites') !== null;
   const buttons = [...document.querySelectorAll<HTMLElement>('[data-action]')];
-  (buttons.find(same) ?? buttons.find(key))?.focus({ preventScroll: true });
+  (buttons.find((b) => same(b) && onTop(b) === onTop(old)) ?? buttons.find(same) ?? buttons.find(key))?.focus({ preventScroll: true });
 }
 
 function giveFocusBack(): void {
@@ -397,6 +399,10 @@ const actions: Record<string, (target: HTMLElement) => void> = {
   'show-terminal': (t) => post({ type: 'showTerminal', id: t.dataset['id'] ?? '' }),
   'open-file': (t) => post({ type: 'openFile', id: t.dataset['id'] ?? '' }),
   reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),
+  favorite: (t) => {
+    const script = scriptOf(t.dataset['id']);
+    if (script) post({ type: 'favorite', id: script.id, on: !script.favorite });
+  },
   'remove-script': (t) => post({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
   'remove-group': (t) => post({ type: 'removeGroup', id: t.dataset['id'] ?? '' }),
   undo: (t) => {

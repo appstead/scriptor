@@ -211,6 +211,18 @@
         "category": "Scriptor"
       },
       {
+        "command": "scriptor.addFavorite",
+        "title": "Add to Favorites",
+        "category": "Scriptor",
+        "icon": "$(star-empty)"
+      },
+      {
+        "command": "scriptor.removeFavorite",
+        "title": "Remove from Favorites",
+        "category": "Scriptor",
+        "icon": "$(star-full)"
+      },
+      {
         "command": "scriptor.removeScript",
         "title": "Remove Script",
         "category": "Scriptor",
@@ -268,6 +280,16 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "scriptor.addFavorite",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)(?!.*favorite)/",
+          "group": "inline@0"
+        },
+        {
+          "command": "scriptor.removeFavorite",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing).*favorite/",
+          "group": "inline@0"
+        },
         {
           "command": "scriptor.run",
           "when": "view == scriptor.scripts && viewItem =~ /^(script|command)(?!.*running)/",
@@ -334,6 +356,16 @@
           "group": "1_run@3"
         },
         {
+          "command": "scriptor.addFavorite",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)(?!.*favorite)/",
+          "group": "2_edit@0"
+        },
+        {
+          "command": "scriptor.removeFavorite",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing).*favorite/",
+          "group": "2_edit@0"
+        },
+        {
           "command": "scriptor.editScript",
           "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
           "group": "2_edit@1"
@@ -391,6 +423,14 @@
         },
         {
           "command": "scriptor.reveal",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.addFavorite",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.removeFavorite",
           "when": "false"
         },
         {

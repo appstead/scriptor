@@ -18,6 +18,8 @@ export interface Script {
   /** What the script is for; shown in its tooltip. */
   description: string;
   groupId: GroupId | null;
+  /** Offered before the others; it stays in its group too. */
+  favorite: boolean;
   /** Command that runs the file, e.g. `python3 -u`. Empty: picked by the file extension. Always empty for a command. */
   interpreter: string;
   /** The default arguments, appended to the line as typed. A run can be given others. */

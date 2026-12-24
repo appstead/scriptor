@@ -17,6 +17,7 @@ export interface ScriptView {
   command: string;
   description: string;
   groupId: string | null;
+  favorite: boolean;
   interpreter: string;
   args: string;
   /** What other arguments it was run with, the last first. */
@@ -74,6 +75,7 @@ export type ClientMessage =
   | { type: 'pick'; target: 'file' | 'folder'; from: string }
   | { type: 'saveScript'; draft: ScriptDraft }
   | { type: 'saveGroup'; draft: GroupDraft }
+  | { type: 'favorite'; id: string; on: boolean }
   | { type: 'removeScript'; id: string }
   | { type: 'removeGroup'; id: string }
   /** Brings back the script or the group with this id. */
@@ -153,6 +155,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const args = str(raw, 'args');
       return id === null || args === null ? null : { type: 'forgetArgs', id, args };
     }
+    case 'favorite':
+      return id === null || typeof raw['on'] !== 'boolean' ? null : { type: 'favorite', id, on: raw['on'] };
     case 'runGroup':
     case 'stop':
     case 'stopGroup':

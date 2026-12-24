@@ -114,6 +114,7 @@ export class DashboardPanel {
       command: s.command,
       description: s.description,
       groupId: s.groupId,
+      favorite: s.favorite,
       interpreter: s.interpreter,
       args: s.args,
       recentArgs: s.recentArgs,
@@ -164,6 +165,8 @@ export class DashboardPanel {
         return this.actions.openFile(message.id as ScriptId);
       case 'reveal':
         return this.actions.reveal(message.id as ScriptId);
+      case 'favorite':
+        return this.actions.setFavorite(message.id as ScriptId, message.on);
       case 'removeScript':
         return this.removed(message.id, await this.actions.removeScript(message.id as ScriptId));
       case 'removeGroup':

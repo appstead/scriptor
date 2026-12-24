@@ -44,6 +44,7 @@ export function parseLibrary(raw: unknown): Library {
       command,
       description: text(s['description']),
       groupId: groups.some((g) => g.id === groupId) ? (groupId as GroupId) : null,
+      favorite: s['favorite'] === true,
       interpreter: type === 'file' ? text(s['interpreter']) : '',
       args: text(s['args']),
       recentArgs: recent((Array.isArray(s['recentArgs']) ? s['recentArgs'] : []).map(text).filter(Boolean)),
@@ -87,6 +88,7 @@ export function saveScript(lib: Library, draft: ScriptDraft, makeId: MakeId = uu
     command,
     description: draft.description.trim(),
     groupId: lib.groups.find((g) => g.id === draft.groupId)?.id ?? null,
+    favorite: existing?.favorite ?? false,
     interpreter: isFile ? draft.interpreter.trim() : '',
     args: draft.args.trim(),
     recentArgs: existing?.recentArgs ?? [],
@@ -141,6 +143,11 @@ export function importScripts(lib: Library, { drafts, group }: Imports, makeId: 
   const groupId = group === null ? null : 'id' in group ? group.id : grouped.groups.at(-1)?.id ?? null;
   return addScripts(grouped, drafts.map((draft) => ({ ...draft, groupId })), makeId);
 }
+
+export const setFavorite = (lib: Library, id: ScriptId, favorite: boolean): Library => ({
+  ...lib,
+  scripts: lib.scripts.map((s) => (s.id === id ? { ...s, favorite } : s)),
+});
 
 export const removeScript = (lib: Library, id: ScriptId): Library => ({ ...lib, scripts: lib.scripts.filter((s) => s.id !== id) });
 

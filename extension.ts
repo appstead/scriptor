@@ -7,9 +7,10 @@ import type { Removal } from './src/actions';
 import { ScriptTree } from './src/tree';
 import { DashboardPanel } from './src/panel';
 import { isKnownFile, summaryOf } from './src/core/command';
+import { pickSections } from './src/core/pick';
 import { onlyShown } from './src/core/scope';
 import type { TreeNode } from './src/tree';
-import type { GroupId, ScriptId } from './src/core/types';
+import type { GroupId, Script, ScriptId } from './src/core/types';
 
 /** What a command is given: an id, or the tree node it was run on. */
 type Arg = string | TreeNode | undefined;
@@ -17,6 +18,9 @@ type Arg = string | TreeNode | undefined;
 const isNode = (arg: Arg): arg is TreeNode => typeof arg === 'object';
 const scriptIdOf = (arg: Arg): ScriptId | undefined => (typeof arg === 'string' ? (arg as ScriptId) : isNode(arg) && arg.kind === 'script' ? arg.script.id : undefined);
 const groupIdOf = (arg: Arg): GroupId | undefined => (typeof arg === 'string' ? (arg as GroupId) : isNode(arg) && arg.kind === 'group' ? arg.group.id : undefined);
+
+/** A script to pick, or the line above some of them, which has no id. */
+type ScriptItem = vscode.QuickPickItem & { id?: ScriptId };
 
 /** The files a menu of the Explorer or of an editor tab is about: the one clicked, or all that are selected with it. */
 const filesOf = (clicked: unknown, selected: unknown): string[] =>
@@ -52,11 +56,9 @@ export function activate(context: vscode.ExtensionContext): void {
       vscode.window.showInformationMessage('Scriptor has no scripts yet.', 'Add Script').then((a) => a && dashboard({ type: 'addScript', groupId: null }));
       return undefined;
     }
-    const picked = await vscode.window.showQuickPick(
-      scripts.map((s) => ({ label: s.name, description: groups.find((g) => g.id === s.groupId)?.name ?? '', detail: s.type === 'file' ? summaryOf(s) : `${summaryOf(s)}  ·  ${s.cwd}`, id: s.id })),
-      { placeHolder, matchOnDescription: true, matchOnDetail: true }
-    );
-    return picked?.id;
+    const item = (s: Script): ScriptItem => ({ label: s.name, description: groups.find((g) => g.id === s.groupId)?.name ?? '', detail: s.type === 'file' ? summaryOf(s) : `${summaryOf(s)}  ·  ${s.cwd}`, id: s.id });
+    const items = pickSections(scripts).flatMap(({ title, scripts: some }): ScriptItem[] => [{ label: title, kind: vscode.QuickPickItemKind.Separator }, ...some.map(item)]);
+    return (await vscode.window.showQuickPick(items, { placeHolder, matchOnDescription: true, matchOnDetail: true }))?.id;
   }
 
   async function pickRunning(placeHolder: string): Promise<ScriptId | undefined> {
@@ -156,6 +158,14 @@ export function activate(context: vscode.ExtensionContext): void {
     on('scriptor.reveal', (arg) => {
       const id = scriptIdOf(arg);
       return id && actions.reveal(id);
+    }),
+    on('scriptor.addFavorite', (arg) => {
+      const id = scriptIdOf(arg);
+      return id && actions.setFavorite(id, true);
+    }),
+    on('scriptor.removeFavorite', (arg) => {
+      const id = scriptIdOf(arg);
+      return id && actions.setFavorite(id, false);
     }),
     on('scriptor.removeScript', async (arg) => {
       const id = scriptIdOf(arg);

@@ -4,7 +4,7 @@ import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
 import { offersFrom } from './core/discover';
-import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, rememberArgs, removeGroup, removeScript, undoRemoval, validateScript } from './core/library';
+import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
 import type { Imports } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
 import type { Group, GroupId, Library, Offer, Script, ScriptDraft, ScriptId } from './core/types';
@@ -237,6 +237,10 @@ export class Actions {
   async reveal(id: ScriptId): Promise<void> {
     const script = this.script(id);
     if (script) await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(locationOf(script)));
+  }
+
+  async setFavorite(id: ScriptId, favorite: boolean): Promise<void> {
+    await this.store.update((lib) => setFavorite(lib, id, favorite));
   }
 
   /** The file itself is never touched. */

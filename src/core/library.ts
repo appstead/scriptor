@@ -14,6 +14,11 @@ const isHue = (v: unknown): v is Hue => HUES.some((h) => h === v);
 /** Libraries saved before commands existed have no `type`: those are all files. */
 const typeOf = (v: unknown): ScriptType => (v === 'command' ? 'command' : 'file');
 
+/** How many arguments a script remembers. */
+const RECENT_ARGS = 10;
+
+const recent = (args: readonly string[]): string[] => [...new Set(args)].slice(0, RECENT_ARGS);
+
 /** The library as stored: whatever was saved becomes one valid shape, and what cannot be used is dropped. */
 export function parseLibrary(raw: unknown): Library {
   if (!isRecord(raw)) return emptyLibrary();
@@ -41,6 +46,7 @@ export function parseLibrary(raw: unknown): Library {
       groupId: groups.some((g) => g.id === groupId) ? (groupId as GroupId) : null,
       interpreter: type === 'file' ? text(s['interpreter']) : '',
       args: text(s['args']),
+      recentArgs: recent((Array.isArray(s['recentArgs']) ? s['recentArgs'] : []).map(text).filter(Boolean)),
       cwd,
       lastRunAt: typeof s['lastRunAt'] === 'number' && Number.isFinite(s['lastRunAt']) ? s['lastRunAt'] : 0,
     });
@@ -83,6 +89,7 @@ export function saveScript(lib: Library, draft: ScriptDraft, makeId: MakeId = uu
     groupId: lib.groups.find((g) => g.id === draft.groupId)?.id ?? null,
     interpreter: isFile ? draft.interpreter.trim() : '',
     args: draft.args.trim(),
+    recentArgs: existing?.recentArgs ?? [],
     cwd: draft.cwd.trim(),
     lastRunAt: existing?.lastRunAt ?? 0,
   };
@@ -107,3 +114,16 @@ export const markRun = (lib: Library, ids: readonly ScriptId[], at: number): Lib
   ...lib,
   scripts: lib.scripts.map((s) => (ids.includes(s.id) ? { ...s, lastRunAt: at } : s)),
 });
+
+const changeRecentArgs = (lib: Library, id: ScriptId, change: (script: Script) => string[]): Library => ({
+  ...lib,
+  scripts: lib.scripts.map((s) => (s.id === id ? { ...s, recentArgs: change(s) } : s)),
+});
+
+/** Puts the arguments of a run on top of the history; none, and the default ones, are always offered and not kept. */
+export const rememberArgs = (lib: Library, id: ScriptId, args: string): Library =>
+  changeRecentArgs(lib, id, (s) => (args && args !== s.args ? recent([args, ...s.recentArgs]) : s.recentArgs));
+
+export const forgetArgs = (lib: Library, id: ScriptId, args: string): Library => changeRecentArgs(lib, id, (s) => s.recentArgs.filter((a) => a !== args));
+
+export const forgetAllArgs = (lib: Library): Library => ({ ...lib, scripts: lib.scripts.map((s) => (s.recentArgs.length ? { ...s, recentArgs: [] } : s)) });

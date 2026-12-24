@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markRun, parseLibrary, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
+import { forgetAllArgs, forgetArgs, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
@@ -86,4 +86,22 @@ test('removeScript removes only that script', () => {
   lib = saveScript(lib, draft({ path: '/x/b.sh' }), ids);
   lib = removeScript(lib, lib.scripts[0]!.id as ScriptId);
   assert.deepEqual(lib.scripts.map((s) => s.path), ['/x/b.sh']);
+});
+
+test('rememberArgs keeps the last ten, the newest first and each once', () => {
+  let lib = saveScript({ groups: [], scripts: [] }, draft({ args: '-d' }), ids);
+  const id = lib.scripts[0]!.id;
+  for (const args of ['a', 'b', 'a', '', '-d']) lib = rememberArgs(lib, id, args);
+  assert.deepEqual(lib.scripts[0]?.recentArgs, ['a', 'b']);
+  for (let i = 0; i < 12; i++) lib = rememberArgs(lib, id, `n${i}`);
+  assert.deepEqual([lib.scripts[0]?.recentArgs.length, lib.scripts[0]?.recentArgs[0], lib.scripts[0]?.recentArgs[9]], [10, 'n11', 'n2']);
+  lib = saveScript(lib, draft({ id, name: 'Renamed' }), ids);
+  assert.equal(lib.scripts[0]?.recentArgs.length, 10);
+  assert.equal(forgetArgs(lib, id, 'n11').scripts[0]?.recentArgs[0], 'n10');
+  assert.deepEqual(forgetAllArgs(lib).scripts[0]?.recentArgs, []);
+});
+
+test('parseLibrary gives an old script an empty history and cleans a broken one', () => {
+  const lib = parseLibrary({ scripts: [{ id: 'a', path: '/a.sh' }, { id: 'b', path: '/b.sh', recentArgs: 'x' }, { id: 'c', path: '/c.sh', recentArgs: ['-a', 5, '', '-a', '-b'] }] });
+  assert.deepEqual(lib.scripts.map((s) => s.recentArgs), [[], [], ['-a', '-b']]);
 });

@@ -74,6 +74,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const id = scriptIdOf(arg) ?? (await pickScript('Run which script with arguments?'));
       if (id) await actions.runWithArgs(id);
     }),
+    on('scriptor.clearArgsHistory', () => actions.clearArgsHistory()),
     on('scriptor.runGroup', async (arg) => {
       const id = groupIdOf(arg) ?? (await pickGroup('Run all scripts of which group?'));
       if (id) await actions.runGroup(id);

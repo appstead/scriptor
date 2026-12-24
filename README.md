@@ -12,7 +12,7 @@ A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and mor
   *Default arguments* are added to every plain *Run*. Choose a group if you want one.
 - **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal.
 - **Run**: opens a terminal named after the script, in the script's folder (or the command's folder), and types the command. Each run is a new terminal, so a running server is never interrupted.
-- **Run with Arguments…**: asks what to add to the line for this run only. The field holds the script's default arguments; type others, or empty it to run without any. It is on the card next to *Run*, in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
+- **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. It is on the card next to *Run*, in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶. Right-click to run with arguments, edit, open the file, reveal, remove.
 - **Run Script…** in the Command Palette runs any script from a quick pick.
 
@@ -35,5 +35,7 @@ A command is typed into the terminal exactly as you wrote it, in its folder, fol
 | `.bat` `.cmd` and anything else | the file itself (needs a shebang and the executable bit on macOS and Linux) |
 
 Under *Advanced* a script can have its own interpreter (e.g. `/venv/bin/python -u`; quote it yourself if its path has spaces) and working directory. Arguments are typed exactly as you wrote them. The path is quoted for your terminal's shell (bash/zsh, PowerShell, cmd).
+
+The arguments history is stored as plain text with the scripts, so keep passwords and tokens out of arguments: pass them in environment variables. *Scriptor: Clear Arguments History…* empties it.
 
 Scripts and groups are stored in VS Code's global state on this machine; they are not synced, because the paths are machine-specific.

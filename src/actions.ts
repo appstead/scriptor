@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
-import { buildCommand, locationOf, needsDashes, shellKind, workDirOf } from './core/command';
-import { markRun, removeGroup, removeScript } from './core/library';
+import { askArgs } from './argsPicker';
+import { buildCommand, locationOf, shellKind, workDirOf } from './core/command';
+import { forgetAllArgs, forgetArgs, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
 import type { Store } from './store';
@@ -36,19 +37,18 @@ export class Actions {
     if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
   }
 
-  /** Asks for the arguments of this run, in place of the default ones; empty runs without any. */
+  /** Asks for the arguments of this run, in place of the default ones, and remembers them. */
   async runWithArgs(id: ScriptId): Promise<void> {
     const script = this.script(id);
     if (!script) return;
-    const args = await vscode.window.showInputBox({
-      title: `Run "${script.name}" with arguments`,
-      value: script.args,
-      placeHolder: 'No arguments',
-      prompt: needsDashes(script.command) ? 'npm passes on only what comes after --, e.g. -- --port 3000. Leave empty to run without arguments.' : 'Added to the line as you type them. Leave empty to run without arguments.',
-      ignoreFocusOut: true,
-    });
+    const args = await askArgs({ script, forget: (old) => this.store.update((lib) => forgetArgs(lib, id, old)) });
     if (args === undefined) return;
-    if (await this.launch({ script, args })) await this.store.update((lib) => markRun(lib, [id], Date.now()));
+    if (await this.launch({ script, args })) await this.store.update((lib) => rememberArgs(markRun(lib, [id], Date.now()), id, args));
+  }
+
+  async clearArgsHistory(): Promise<void> {
+    const yes = await vscode.window.showWarningMessage('Clear the arguments history of every script?', { modal: true, detail: 'Default arguments stay.' }, 'Clear');
+    if (yes === 'Clear') await this.store.update(forgetAllArgs);
   }
 
   /** Types the script into a new terminal, the same as running it by hand; false when it is not on disk. */

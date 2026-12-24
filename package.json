@@ -109,6 +109,11 @@
         "category": "Scriptor"
       },
       {
+        "command": "scriptor.clearArgsHistory",
+        "title": "Clear Arguments History…",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.runGroup",
         "title": "Run All Scripts in a Group…",
         "category": "Scriptor",

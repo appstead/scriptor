@@ -22,6 +22,8 @@ export interface Script {
   interpreter: string;
   /** The default arguments, appended to the line as typed. A run can be given others. */
   args: string;
+  /** What other arguments it was run with, the last first. */
+  recentArgs: string[];
   /** Terminal folder. Empty: the folder of the script. Required for a command. */
   cwd: string;
   /** Unix ms of the last run from Scriptor, 0 if never. */

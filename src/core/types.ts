@@ -20,7 +20,7 @@ export interface Script {
   groupId: GroupId | null;
   /** Command that runs the file, e.g. `python3 -u`. Empty: picked by the file extension. Always empty for a command. */
   interpreter: string;
-  /** Appended to the command as typed. Always empty for a command. */
+  /** The default arguments, appended to the line as typed. A run can be given others. */
   args: string;
   /** Terminal folder. Empty: the folder of the script. Required for a command. */
   cwd: string;

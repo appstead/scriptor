@@ -152,12 +152,12 @@
 Аргументи додаються в кінець рядка точно так, як введені, без додаткових лапок. Для `npm run` потрібен `--`: підказати це в полі.
 
 **Що робимо**
-- [ ] `buildCommand`: `args` стає окремим параметром, який для команди теж додається в кінець рядка.
-- [ ] Дозволити збережені `args` і для команд: `parseLibrary`, `saveScript`, форма. Оновити тест, який зараз очікує порожні `args` у команди.
-- [ ] `Actions.runWithArgs(id)`: `showInputBox` зі збереженими аргументами, далі запуск.
-- [ ] Команда `scriptor.runWithArgs`: палітра (з вибором скрипта), контекстне меню дерева.
-- [ ] Дашборд: кнопка біля *Run* на картці й повідомлення `runWithArgs`.
-- [ ] Форма: *Arguments* винести з *Advanced*, назвати «Default arguments».
+- [x] `buildCommand`: `args` стає окремим параметром, який для команди теж додається в кінець рядка.
+- [x] Дозволити збережені `args` і для команд: `parseLibrary`, `saveScript`, форма. Оновити тест, який зараз очікує порожні `args` у команди.
+- [x] `Actions.runWithArgs(id)`: `showInputBox` зі збереженими аргументами, далі запуск.
+- [x] Команда `scriptor.runWithArgs`: палітра (з вибором скрипта), контекстне меню дерева.
+- [x] Дашборд: кнопка біля *Run* на картці й повідомлення `runWithArgs`.
+- [x] Форма: *Arguments* винести з *Advanced*, назвати «Default arguments».
 
 **Файли:** `src/core/command.ts`, `src/core/library.ts`, `src/actions.ts`, `src/protocol.ts`, `src/panel.ts`, `media/app.ts`, `media/app.css`, `extension.ts`, `package.json`, `README.md`
 

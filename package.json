@@ -104,6 +104,11 @@
         "icon": "$(play)"
       },
       {
+        "command": "scriptor.runWithArgs",
+        "title": "Run with Arguments…",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.runGroup",
         "title": "Run All Scripts in a Group…",
         "category": "Scriptor",
@@ -178,6 +183,11 @@
           "command": "scriptor.run",
           "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
           "group": "1_run@1"
+        },
+        {
+          "command": "scriptor.runWithArgs",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
+          "group": "1_run@2"
         },
         {
           "command": "scriptor.runGroup",

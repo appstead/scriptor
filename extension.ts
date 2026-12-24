@@ -3,6 +3,7 @@ import { Store } from './src/store';
 import { Actions } from './src/actions';
 import { ScriptTree } from './src/tree';
 import { DashboardPanel } from './src/panel';
+import { summaryOf } from './src/core/command';
 import type { TreeNode } from './src/tree';
 import type { GroupId, ScriptId } from './src/core/types';
 
@@ -30,7 +31,7 @@ export function activate(context: vscode.ExtensionContext): void {
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
-      scripts.map((s) => ({ label: s.name, description: groups.find((g) => g.id === s.groupId)?.name ?? '', detail: s.type === 'file' ? s.path : `${s.command}  ·  ${s.cwd}`, id: s.id })),
+      scripts.map((s) => ({ label: s.name, description: groups.find((g) => g.id === s.groupId)?.name ?? '', detail: s.type === 'file' ? summaryOf(s) : `${summaryOf(s)}  ·  ${s.cwd}`, id: s.id })),
       { placeHolder, matchOnDescription: true, matchOnDetail: true }
     );
     return picked?.id;
@@ -68,6 +69,10 @@ export function activate(context: vscode.ExtensionContext): void {
     on('scriptor.run', async (arg) => {
       const id = scriptIdOf(arg) ?? (await pickScript('Run which script?'));
       if (id) await actions.run([id]);
+    }),
+    on('scriptor.runWithArgs', async (arg) => {
+      const id = scriptIdOf(arg) ?? (await pickScript('Run which script with arguments?'));
+      if (id) await actions.runWithArgs(id);
     }),
     on('scriptor.runGroup', async (arg) => {
       const id = groupIdOf(arg) ?? (await pickGroup('Run all scripts of which group?'));

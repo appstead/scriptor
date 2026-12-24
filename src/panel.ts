@@ -93,6 +93,8 @@ export class DashboardPanel {
         return;
       case 'run':
         return this.actions.run([message.id as ScriptId]);
+      case 'runWithArgs':
+        return this.actions.runWithArgs(message.id as ScriptId);
       case 'runGroup':
         return this.actions.runGroup(message.id as GroupId);
       case 'openFile':

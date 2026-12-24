@@ -9,10 +9,11 @@ A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and mor
   - *Script file*: pick a file with *Browse…* or type its path (`~` works). The name is optional and defaults to the file name.
   - *Command*: type any command line (`npm run dev`, `make test`, `docker compose up -d`) and choose the folder it runs in. The name defaults to the command.
 
-  Choose a group if you want one.
+  *Default arguments* are added to every plain *Run*. Choose a group if you want one.
 - **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal.
 - **Run**: opens a terminal named after the script, in the script's folder (or the command's folder), and types the command. Each run is a new terminal, so a running server is never interrupted.
-- **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶. Right-click for edit, open the file, reveal, remove.
+- **Run with Arguments…**: asks what to add to the line for this run only. The field holds the script's default arguments; type others, or empty it to run without any. It is on the card next to *Run*, in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
+- **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶. Right-click to run with arguments, edit, open the file, reveal, remove.
 - **Run Script…** in the Command Palette runs any script from a quick pick.
 
 Scriptor also works in a folder you have not trusted (Restricted Mode): VS Code asks whether you trust the folder before it opens a terminal there.
@@ -21,7 +22,7 @@ Removing a script or a group only removes it from Scriptor; files are never touc
 
 ## How a script is run
 
-A command is typed into the terminal exactly as you wrote it, in its folder. For a script file, the interpreter comes from the file extension:
+A command is typed into the terminal exactly as you wrote it, in its folder, followed by its arguments. For a script file, the interpreter comes from the file extension:
 
 | Extension | Command |
 |---|---|
@@ -33,6 +34,6 @@ A command is typed into the terminal exactly as you wrote it, in its folder. For
 | `.ps1` | `pwsh -File` (`powershell` on Windows) |
 | `.bat` `.cmd` and anything else | the file itself (needs a shebang and the executable bit on macOS and Linux) |
 
-Under *Advanced* a script can have its own interpreter (e.g. `/venv/bin/python -u`; quote it yourself if its path has spaces), arguments, and working directory. The path is quoted for your terminal's shell (bash/zsh, PowerShell, cmd).
+Under *Advanced* a script can have its own interpreter (e.g. `/venv/bin/python -u`; quote it yourself if its path has spaces) and working directory. Arguments are typed exactly as you wrote them. The path is quoted for your terminal's shell (bash/zsh, PowerShell, cmd).
 
 Scripts and groups are stored in VS Code's global state on this machine; they are not synced, because the paths are machine-specific.

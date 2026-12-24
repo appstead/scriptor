@@ -51,6 +51,7 @@
     alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
     check: '<path d="m5 12 5 5L20 7"/>',
+    args: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h7M15 18h5"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="18" r="2"/>',
     terminal: '<path d="m5 8 4 4-4 4M12 16h7"/>',
   };
   const icon = (name: string): string => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ''}</svg>`;
@@ -84,9 +85,10 @@
 
   function cardHtml(s: ScriptView): string {
     const isFile = s.type === 'file';
+    const line = [isFile ? s.path : s.command, s.args].filter(Boolean).join(' ');
     const run = s.missing
       ? `<button class="run" disabled title="${esc(s.missing)} is not on disk">${icon('play')}Run</button>`
-      : `<button class="run" data-action="run" data-id="${esc(s.id)}" title="Run in a terminal">${icon('play')}Run</button>`;
+      : `<button class="run" data-action="run" data-id="${esc(s.id)}" title="Run in a terminal${s.args ? `, with ${esc(s.args)}` : ''}">${icon('play')}Run</button>`;
     return `<article class="card h-${s.kind.hue}${s.missing ? ' missing' : ''}">
   <div class="card-top">
     <div class="badge" aria-hidden="true">${esc(s.kind.short)}</div>
@@ -95,7 +97,7 @@
       <div class="tip" role="tooltip">
         <strong>${esc(s.name)}</strong>
         ${s.description ? `<p class="tip-desc">${esc(s.description)}</p>` : ''}
-        ${isFile ? `<code>${esc(s.path)}</code>` : `<code class="cmd">$ ${esc(s.command)}</code><code>${esc(s.cwd)}</code>`}
+        ${isFile ? `<code>${esc(line)}</code>` : `<code class="cmd">$ ${esc(line)}</code><code>${esc(s.cwd)}</code>`}
       </div>
     </div>
     <div class="tools">
@@ -110,7 +112,7 @@
       <span class="chip">${esc(s.kind.label)}</span>
       ${s.missing ? `<span class="chip warn">${icon('alert')}Not found</span>` : `<span class="when">${esc(ago(s.lastRunAt))}</span>`}
     </div>
-    ${run}
+    <div class="runs">${s.missing ? '' : iconButton('run-with-args', s.id, 'args', 'Run with arguments…')}${run}</div>
   </div>
 </article>`;
   }
@@ -222,7 +224,7 @@
     const isFile = form.type === 'file';
     const detected = script?.type === 'file' && script.path === form.path ? (script.detected ? `Detected: ${esc(script.detected)}` : 'Runs the file itself') : 'Picked by the file extension';
     const groupOptions = [`<option value="">No group</option>`, ...groups.map((g) => `<option value="${esc(g.id)}"${g.id === form.groupId ? ' selected' : ''}>${esc(g.name)}</option>`)].join('');
-    const advanced = !!(form.interpreter || form.args || form.cwd);
+    const advanced = !!(form.interpreter || form.cwd);
     const tab = (type: ScriptType, label: string, name: string): string =>
       `<button class="${form.type === type ? 'on' : ''}" data-action="set-type" data-id="${type}" aria-pressed="${form.type === type}">${icon(name)}${label}</button>`;
     const what = isFile
@@ -238,6 +240,7 @@
 <div class="modal-body">
   <div class="seg" role="group" aria-label="What to run">${tab('file', 'Script file', 'script')}${tab('command', 'Command', 'terminal')}</div>
   ${what}
+  ${field('Default arguments', `<input id="f-args" type="text" spellcheck="false" autocomplete="off" placeholder="--env prod --verbose" value="${esc(form.args)}">`, 'optional')}
   ${field('Name', `<input id="f-name" type="text" autocomplete="off" placeholder="${esc(namePlaceholder(form))}" value="${esc(form.name)}">`, 'optional')}
   ${field('Description', `<textarea id="f-description" rows="2" placeholder="What does this script do?">${esc(form.description)}</textarea>`, 'optional')}
   ${field('Group', `<div class="select"><select id="f-group">${groupOptions}</select>${icon('chevron')}</div>`)}
@@ -246,7 +249,6 @@
       ? `<details class="adv"${advanced ? ' open' : ''}>
     <summary>${icon('chevron')}Advanced</summary>
     ${field('Interpreter', `<input id="f-interpreter" type="text" spellcheck="false" autocomplete="off" placeholder="${detected}" value="${esc(form.interpreter)}">`, 'optional')}
-    ${field('Arguments', `<input id="f-args" type="text" spellcheck="false" autocomplete="off" placeholder="--env prod --verbose" value="${esc(form.args)}">`, 'optional')}
     ${folderField(form, 'Working directory', 'The folder of the script', 'optional')}
   </details>`
       : ''
@@ -344,6 +346,7 @@
       if (group) openModal({ kind: 'group', group });
     },
     run: (t) => api.postMessage({ type: 'run', id: t.dataset['id'] ?? '' }),
+    'run-with-args': (t) => api.postMessage({ type: 'runWithArgs', id: t.dataset['id'] ?? '' }),
     'run-group': (t) => api.postMessage({ type: 'runGroup', id: t.dataset['id'] ?? '' }),
     'open-file': (t) => api.postMessage({ type: 'openFile', id: t.dataset['id'] ?? '' }),
     reveal: (t) => api.postMessage({ type: 'reveal', id: t.dataset['id'] ?? '' }),

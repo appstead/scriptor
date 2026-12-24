@@ -309,6 +309,7 @@ main { max-width: 1280px; margin: 0 auto; }
 .chip.warn { background: color-mix(in srgb, var(--rose) 16%, transparent); color: var(--rose); }
 .chip .i { width: 12px; height: 12px; }
 
+.runs { display: flex; align-items: center; gap: 4px; flex: none; }
 .run {
   display: inline-flex;
   align-items: center;

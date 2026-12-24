@@ -80,19 +80,31 @@ export function interpreterOf(script: Pick<Script, 'path' | 'interpreter'>, plat
 }
 
 export interface BuildOptions {
-  script: Pick<Script, 'type' | 'path' | 'command' | 'interpreter' | 'args'>;
+  script: Pick<Script, 'type' | 'path' | 'command' | 'interpreter'>;
+  /** What this run is given, as typed: the arguments of the script, or others. */
+  args: string;
   shell: ShellKind;
   platform: NodeJS.Platform;
 }
 
-/** The line typed into the terminal: a command as it was written, a file with its interpreter and arguments. */
-export function buildCommand({ script, shell, platform }: BuildOptions): string {
+/** The line typed into the terminal: a command as it was written, or a file with its interpreter, then the arguments. */
+export function buildCommand({ script, args, shell, platform }: BuildOptions): string {
+  return [headOf({ script, shell, platform }), args.trim()].filter(Boolean).join(' ');
+}
+
+function headOf({ script, shell, platform }: Omit<BuildOptions, 'args'>): string {
   if (script.type === 'command') return script.command.trim();
   const interpreter = interpreterOf(script, platform);
   const file = quote(script.path, shell);
-  const head = interpreter ?? (shell === 'powershell' ? `& ${file}` : file);
-  return [interpreter ? `${head} ${file}` : head, script.args.trim()].filter(Boolean).join(' ');
+  if (interpreter) return `${interpreter} ${file}`;
+  return shell === 'powershell' ? `& ${file}` : file;
 }
+
+/** What is run, for people to read: the file or the command, with its default arguments. */
+export const summaryOf = (script: Pick<Script, 'type' | 'path' | 'command' | 'args'>): string => [script.type === 'file' ? script.path : script.command, script.args].filter(Boolean).join(' ');
+
+/** Whether arguments added to the command reach the script only after `--`: npm keeps them otherwise, pnpm, yarn and bun do not. */
+export const needsDashes = (command: string): boolean => /^npm\s+(run|run-script|start|test|t)\b/.test(command.trim()) && !/\s--(\s|$)/.test(command);
 
 /** `~` and `~/x` to the home folder; anything else is left as typed. */
 export function expandHome(p: string, home: string): string {

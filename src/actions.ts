@@ -1,11 +1,18 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
-import { buildCommand, locationOf, shellKind, workDirOf } from './core/command';
+import { buildCommand, locationOf, needsDashes, shellKind, workDirOf } from './core/command';
 import { markRun, removeGroup, removeScript } from './core/library';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
 import type { Store } from './store';
+
+interface LaunchOptions {
+  script: Script;
+  args: string;
+  /** The terminal is shown without taking the focus. */
+  keepFocus?: boolean;
+}
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
 export class Actions {
@@ -19,22 +26,42 @@ export class Actions {
     return this.store.get().groups.find((g) => g.id === id);
   }
 
-  /** Runs the scripts, each in a terminal of its own, the same as opening it by hand. */
+  /** Runs the scripts with their default arguments, each in a terminal of its own. */
   async run(ids: readonly ScriptId[]): Promise<void> {
     const scripts = ids.map((id) => this.script(id)).filter((s): s is Script => !!s);
     const started: ScriptId[] = [];
     for (const [i, script] of scripts.entries()) {
-      const missing = await missingPath(script);
-      if (missing) {
-        vscode.window.showErrorMessage(`Scriptor: "${script.name}" cannot run, ${missing} was not found.`);
-        continue;
-      }
-      const terminal = vscode.window.createTerminal({ name: `▶ ${script.name}`, cwd: workDirOf(script), iconPath: new vscode.ThemeIcon('play-circle') });
-      terminal.show(i < scripts.length - 1);
-      terminal.sendText(buildCommand({ script, shell: shellKind(vscode.env.shell), platform: process.platform }));
-      started.push(script.id);
+      if (await this.launch({ script, args: script.args, keepFocus: i < scripts.length - 1 })) started.push(script.id);
     }
     if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+  }
+
+  /** Asks for the arguments of this run, in place of the default ones; empty runs without any. */
+  async runWithArgs(id: ScriptId): Promise<void> {
+    const script = this.script(id);
+    if (!script) return;
+    const args = await vscode.window.showInputBox({
+      title: `Run "${script.name}" with arguments`,
+      value: script.args,
+      placeHolder: 'No arguments',
+      prompt: needsDashes(script.command) ? 'npm passes on only what comes after --, e.g. -- --port 3000. Leave empty to run without arguments.' : 'Added to the line as you type them. Leave empty to run without arguments.',
+      ignoreFocusOut: true,
+    });
+    if (args === undefined) return;
+    if (await this.launch({ script, args })) await this.store.update((lib) => markRun(lib, [id], Date.now()));
+  }
+
+  /** Types the script into a new terminal, the same as running it by hand; false when it is not on disk. */
+  private async launch({ script, args, keepFocus = false }: LaunchOptions): Promise<boolean> {
+    const missing = await missingPath(script);
+    if (missing) {
+      vscode.window.showErrorMessage(`Scriptor: "${script.name}" cannot run, ${missing} was not found.`);
+      return false;
+    }
+    const terminal = vscode.window.createTerminal({ name: `▶ ${script.name}`, cwd: workDirOf(script), iconPath: new vscode.ThemeIcon('play-circle') });
+    terminal.show(keepFocus);
+    terminal.sendText(buildCommand({ script, args, shell: shellKind(vscode.env.shell), platform: process.platform }));
+    return true;
   }
 
   runGroup(id: GroupId): Promise<void> {

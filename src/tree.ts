@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { isDeepStrictEqual } from 'util';
-import { scriptKind } from './core/command';
+import { scriptKind, summaryOf } from './core/command';
 import { missingPath } from './disk';
 import type { Group, Hue, Script, ScriptId } from './core/types';
 import type { Store } from './store';
@@ -75,7 +75,7 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
     const item = new vscode.TreeItem(script.name, vscode.TreeItemCollapsibleState.None);
     item.id = `s:${script.id}`;
     item.description = missing ? 'Not found' : kind.label;
-    const where = script.type === 'file' ? `\`${script.path}\`` : `\`${script.command}\` in \`${script.cwd}\``;
+    const where = script.type === 'file' ? `\`${summaryOf(script)}\`` : `\`${summaryOf(script)}\` in \`${script.cwd}\``;
     item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
     item.iconPath = missing ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : new vscode.ThemeIcon(script.type === 'file' ? 'play-circle' : 'terminal', tint(kind.hue));
     // The menus of package.json: a script that is missing can be edited or removed, not run or opened.

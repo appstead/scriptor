@@ -40,7 +40,7 @@ export function parseLibrary(raw: unknown): Library {
       description: text(s['description']),
       groupId: groups.some((g) => g.id === groupId) ? (groupId as GroupId) : null,
       interpreter: type === 'file' ? text(s['interpreter']) : '',
-      args: type === 'file' ? text(s['args']) : '',
+      args: text(s['args']),
       cwd,
       lastRunAt: typeof s['lastRunAt'] === 'number' && Number.isFinite(s['lastRunAt']) ? s['lastRunAt'] : 0,
     });
@@ -82,7 +82,7 @@ export function saveScript(lib: Library, draft: ScriptDraft, makeId: MakeId = uu
     description: draft.description.trim(),
     groupId: lib.groups.find((g) => g.id === draft.groupId)?.id ?? null,
     interpreter: isFile ? draft.interpreter.trim() : '',
-    args: isFile ? draft.args.trim() : '',
+    args: draft.args.trim(),
     cwd: draft.cwd.trim(),
     lastRunAt: existing?.lastRunAt ?? 0,
   };

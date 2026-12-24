@@ -42,7 +42,7 @@ test('validateScript wants a command and an absolute folder for a command', () =
 test('saveScript keeps only what a command uses and names it after the command', () => {
   const lib = saveScript({ groups: [], scripts: [] }, draft({ type: 'command', path: '/x/left.sh', command: ' npm run dev ', interpreter: 'node', args: '-v', cwd: '/app' }), ids);
   const s = lib.scripts[0];
-  assert.deepEqual([s?.type, s?.name, s?.path, s?.command, s?.interpreter, s?.args, s?.cwd], ['command', 'npm run dev', '', 'npm run dev', '', '', '/app']);
+  assert.deepEqual([s?.type, s?.name, s?.path, s?.command, s?.interpreter, s?.args, s?.cwd], ['command', 'npm run dev', '', 'npm run dev', '', '-v', '/app']);
 });
 
 test('parseLibrary reads old entries as files and drops a command without a folder', () => {
@@ -51,9 +51,10 @@ test('parseLibrary reads old entries as files and drops a command without a fold
       { id: 'a', path: '/a/b.sh' },
       { id: 'b', type: 'command', command: 'npm test', cwd: '/app' },
       { id: 'c', type: 'command', command: 'npm test' },
+      { id: 'd', type: 'command', command: 'make', cwd: '/app', args: 'all' },
     ],
   });
-  assert.deepEqual(lib.scripts.map((s) => [s.id, s.type, s.name]), [['a', 'file', 'b.sh'], ['b', 'command', 'npm test']]);
+  assert.deepEqual(lib.scripts.map((s) => [s.id, s.type, s.name, s.args]), [['a', 'file', 'b.sh', ''], ['b', 'command', 'npm test', ''], ['d', 'command', 'make', 'all']]);
 });
 
 test('saveScript names the script after its file when no name is given', () => {

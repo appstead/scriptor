@@ -18,7 +18,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
 
-**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table and a test.
+**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written, and the arguments of the run (the script's own, or those asked for by `runWithArgs`) go after it, unquoted. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table and a test.
 
 **The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
 

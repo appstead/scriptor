@@ -30,6 +30,7 @@ export interface ScriptView {
 export type ClientMessage =
   | { type: 'ready' }
   | { type: 'run'; id: string }
+  | { type: 'runWithArgs'; id: string }
   | { type: 'runGroup'; id: string }
   /** `from` is what the field holds: where the picker opens. */
   | { type: 'pick'; target: 'file' | 'folder'; from: string }
@@ -87,6 +88,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'ready':
       return { type: 'ready' };
     case 'run':
+    case 'runWithArgs':
     case 'runGroup':
     case 'removeScript':
     case 'removeGroup':

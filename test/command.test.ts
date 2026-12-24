@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCommand, expandHome, interpreterOf, kindOf, locationOf, quote, requiredPaths, scriptKind, shellKind, workDirOf } from '../src/core/command';
+import { buildCommand, expandHome, interpreterOf, kindOf, locationOf, needsDashes, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
 
-const script = (path: string, extra: { interpreter?: string; args?: string } = {}) => ({ type: 'file' as const, path, command: '', interpreter: '', args: '', ...extra });
-const command = (line: string, cwd: string) => ({ type: 'command' as const, path: '', command: line, interpreter: '', args: '', cwd });
+const script = (path: string, extra: { interpreter?: string } = {}) => ({ type: 'file' as const, path, command: '', interpreter: '', ...extra });
+const command = (line: string, cwd: string) => ({ type: 'command' as const, path: '', command: line, interpreter: '', cwd });
 
 test('shellKind tells the shells apart by name', () => {
   assert.equal(shellKind('/bin/zsh'), 'posix');
@@ -34,13 +34,13 @@ test('a file without a known interpreter is run itself', () => {
 });
 
 test('buildCommand puts the interpreter, the quoted file and the arguments in order', () => {
-  assert.equal(buildCommand({ script: script('/my dir/a.py', { args: '--fast  x' }), shell: 'posix', platform: 'darwin' }), "python3 '/my dir/a.py' --fast  x");
+  assert.equal(buildCommand({ script: script('/my dir/a.py'), args: '--fast  x', shell: 'posix', platform: 'darwin' }), "python3 '/my dir/a.py' --fast  x");
 });
 
 test('buildCommand runs a bare file with & in PowerShell and plain in other shells', () => {
-  const s = script('/x/tool', { args: '-v' });
-  assert.equal(buildCommand({ script: s, shell: 'powershell', platform: 'win32' }), "& '/x/tool' -v");
-  assert.equal(buildCommand({ script: s, shell: 'posix', platform: 'linux' }), "'/x/tool' -v");
+  const s = { script: script('/x/tool'), args: '-v' };
+  assert.equal(buildCommand({ ...s, shell: 'powershell', platform: 'win32' }), "& '/x/tool' -v");
+  assert.equal(buildCommand({ ...s, shell: 'posix', platform: 'linux' }), "'/x/tool' -v");
 });
 
 test('kindOf describes a known file and falls back for others', () => {
@@ -56,8 +56,8 @@ test('expandHome only touches a leading ~', () => {
 });
 
 test('buildCommand types a command as it was written', () => {
-  assert.equal(buildCommand({ script: command(' npm run dev -- --port 3000 ', '/app'), shell: 'posix', platform: 'darwin' }), 'npm run dev -- --port 3000');
-  assert.equal(buildCommand({ script: command('npm test', 'C:\\app'), shell: 'powershell', platform: 'win32' }), 'npm test');
+  assert.equal(buildCommand({ script: command(' npm run dev -- --port 3000 ', '/app'), args: '', shell: 'posix', platform: 'darwin' }), 'npm run dev -- --port 3000');
+  assert.equal(buildCommand({ script: command('npm test', 'C:\\app'), args: '', shell: 'powershell', platform: 'win32' }), 'npm test');
 });
 
 test('a command runs in its folder, is checked by it and shows as Command', () => {
@@ -75,4 +75,21 @@ test('a script needs its file and its own working directory, a command its folde
   assert.deepEqual(requiredPaths({ ...script('/x/a.py'), cwd: '' }), ['/x/a.py']);
   assert.deepEqual(requiredPaths({ ...script('/x/a.py'), cwd: '/data' }), ['/x/a.py', '/data']);
   assert.deepEqual(requiredPaths(command('npm test', '/app')), ['/app']);
+});
+
+test('buildCommand adds the arguments to a command, and nothing when there are none', () => {
+  const npm = command('npm run dev', '/app');
+  assert.equal(buildCommand({ script: npm, args: ' -- --port "30 00" ', shell: 'posix', platform: 'darwin' }), 'npm run dev -- --port "30 00"');
+  assert.equal(buildCommand({ script: npm, args: '  ', shell: 'posix', platform: 'darwin' }), 'npm run dev');
+  assert.equal(buildCommand({ script: script('/x/a.sh'), args: '', shell: 'posix', platform: 'darwin' }), "bash '/x/a.sh'");
+});
+
+test('summaryOf reads as the file or the command with its arguments', () => {
+  assert.equal(summaryOf({ ...script('/x/a.py'), args: '-v' }), '/x/a.py -v');
+  assert.equal(summaryOf({ ...command('make', '/app'), args: '' }), 'make');
+});
+
+test('needsDashes is about npm scripts that have no -- yet', () => {
+  for (const c of ['npm run dev', ' npm  test', 'npm start']) assert.equal(needsDashes(c), true, c);
+  for (const c of ['npm run dev -- --port 1', 'npm run dev --', 'npm install', 'pnpm run dev', 'yarn dev', 'make', '']) assert.equal(needsDashes(c), false, c);
 });

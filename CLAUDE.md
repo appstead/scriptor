@@ -19,7 +19,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 
 **How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table and a test.
 
-**The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. `Store` reads it once, at activation, so two open windows do not see each other's edits and the last one to save wins.
+**The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
 
 **The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css` and the script with the nonce: no inline styles or handlers. Files on disk are never changed or deleted; removing a script only takes it out of the library.
 

@@ -50,6 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     store,
     tree,
+    vscode.window.onDidChangeWindowState((state) => state.focused && store.refresh()),
     vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true }),
     on('scriptor.open', () => dashboard()),
     on('scriptor.addScript', (arg) => dashboard({ type: 'addScript', groupId: groupIdOf(arg) ?? null })),

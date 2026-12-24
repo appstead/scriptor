@@ -41,7 +41,7 @@
   ],
   "icon": "media/icon.png",
   "galleryBanner": {
-    "color": "#1E1B3A",
+    "color": "#17181B",
     "theme": "dark"
   },
   "main": "./dist/extension.js",

@@ -1,3 +1,17 @@
+## [0.2.0](https://github.com/appstead/scriptor/compare/scriptor-v0.1.1...scriptor-v0.2.0) (2026-12-24)
+
+### Features
+
+* add or run a file from the explorer ([404d463](https://github.com/appstead/scriptor/commit/404d463ddbc1b95e1e14815b8c4f4394a5fb2503))
+* **library:** import scripts from the project ([8d53aa0](https://github.com/appstead/scriptor/commit/8d53aa00efa4aa5ea257d755ec781c0b6c66fbff))
+* **run:** ask for the values of a command before a run ([7a18e9a](https://github.com/appstead/scriptor/commit/7a18e9a7e2982bba3f09f7fc24f6ba88e11fb267))
+* **run:** remember the last arguments of a script ([7cdd36f](https://github.com/appstead/scriptor/commit/7cdd36f8195c835337bceecd5ffc6939b3bd51b9))
+* **run:** run a script with other arguments, or none ([86c7873](https://github.com/appstead/scriptor/commit/86c7873a9fc40c406a6a95148bc3a5c3216fc014))
+
+### Bug Fixes
+
+* **dashboard:** draw one border around the search field ([d5c9c07](https://github.com/appstead/scriptor/commit/d5c9c07324132982e58e1d69409a6bf39b884c7a))
+
 ## [0.1.1](https://github.com/appstead/scriptor/compare/scriptor-v0.1.0...scriptor-v0.1.1) (2026-12-24)
 
 ### Bug Fixes

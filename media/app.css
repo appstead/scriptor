@@ -236,7 +236,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .key:has(.press):hover .cap, .key:has(.press:focus-visible) .cap { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 50%, var(--edge)); background: color-mix(in srgb, var(--c) 10%, var(--face)); }
 .key:not(.live):has(.press):active:not(:has(.tools :active, .choice :active)) .cap { transform: translateY(4px); background: color-mix(in srgb, var(--c) 45%, var(--face)); }
 
-.tools { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; }
+/* On the line of the note, clear of the command above it. */
+.tools { position: absolute; right: 12px; bottom: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; }
 .key:hover .tools, .tools:focus-within, .missing .tools { opacity: 1; }
 .tools .icon-btn, .small-btn, .choice button { border: 1px solid var(--mini-edge); background: var(--mini); box-shadow: 0 2px 0 var(--side); color: var(--fg); }
 .tools .icon-btn { width: 28px; height: 24px; margin-bottom: 2px; }
@@ -276,7 +277,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .live:hover .icon-btn, .live .icon-btn:focus-visible { opacity: 1; }
 .live .tools .icon-btn, .live .small-btn { border-color: color-mix(in srgb, #fff 60%, var(--c)); background: color-mix(in srgb, #fff 40%, var(--c)); box-shadow: 0 2px 0 color-mix(in srgb, #000 30%, var(--c)); color: var(--ink); }
 .live .tools .icon-btn:hover, .live .small-btn:hover { background: color-mix(in srgb, #fff 58%, var(--c)); }
-.live.wide .tools { top: auto; bottom: 10px; }
+.live.wide .tools { top: auto; bottom: 6px; }
 .stop { display: inline-flex; align-items: center; gap: 5px; }
 .stop .i { width: 13px; height: 13px; }
 

@@ -10,12 +10,14 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/store.ts` | `Store`: the library in `globalState`, and the event that it changed |
 | `src/actions.ts` | `Actions`: run, open, reveal, remove, pick a file; the tree, the commands and the dashboard all go through it |
 | `src/argsPicker.ts` | the quick pick that asks for the arguments of a run |
+| `src/discover.ts` | finds and reads the files scripts are imported from |
+| `src/importer.ts` | the quick picks of an import |
 | `src/inputs.ts` | what fills the placeholders: values asked for, paths of the editor |
 | `src/disk.ts` | what a script needs on disk, and whether it is there |
 | `src/tree.ts` | `ScriptTree`: the *Scripts* view |
 | `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
-| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line) |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run) |
 | `media/app.ts`, `media/app.css` | the dashboard page; `media/globals.d.ts` brings it the types of `src/` |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |

@@ -39,7 +39,8 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "Scripts are imported from a project only when you trust it. Everything else works."
     }
   },
   "scripts": {
@@ -75,7 +76,7 @@
     "viewsWelcome": [
       {
         "view": "scriptor.scripts",
-        "contents": "Keep your scripts in one place and run any of them in a terminal with a click. Shell, Node, Python and more.\n[$(add) Add Script](command:scriptor.addScript)\n[$(new-folder) New Group](command:scriptor.addGroup)\n[$(rocket) Open Scriptor](command:scriptor.open)"
+        "contents": "Keep your scripts in one place and run any of them in a terminal with a click. Shell, Node, Python and more.\n[$(add) Add Script](command:scriptor.addScript)\n[$(cloud-download) Import from Project](command:scriptor.importProject)\n[$(new-folder) New Group](command:scriptor.addGroup)\n[$(rocket) Open Scriptor](command:scriptor.open)"
       }
     ],
     "commands": [
@@ -90,6 +91,16 @@
         "title": "Add Script…",
         "category": "Scriptor",
         "icon": "$(add)"
+      },
+      {
+        "command": "scriptor.importProject",
+        "title": "Import from Project…",
+        "category": "Scriptor"
+      },
+      {
+        "command": "scriptor.importFolder",
+        "title": "Import from Folder…",
+        "category": "Scriptor"
       },
       {
         "command": "scriptor.addFile",
@@ -181,6 +192,16 @@
           "command": "scriptor.open",
           "when": "view == scriptor.scripts",
           "group": "navigation@3"
+        },
+        {
+          "command": "scriptor.importProject",
+          "when": "view == scriptor.scripts",
+          "group": "1_import@1"
+        },
+        {
+          "command": "scriptor.importFolder",
+          "when": "view == scriptor.scripts",
+          "group": "1_import@2"
         }
       ],
       "view/item/context": [
@@ -289,6 +310,11 @@
           "command": "scriptor.addFile",
           "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
           "group": "scriptor@2"
+        },
+        {
+          "command": "scriptor.importFolder",
+          "when": "resourceScheme == file && explorerResourceIsFolder",
+          "group": "scriptor@1"
         }
       ],
       "editor/title/context": [

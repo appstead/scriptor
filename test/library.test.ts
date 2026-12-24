@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
@@ -113,4 +113,14 @@ test('addScripts skips what the library has, and what is given twice', () => {
   assert.deepEqual(lib.scripts.map((s) => [s.path || s.command, s.cwd]), [['/a.sh', ''], ['npm run dev', '/app'], ['/b.sh', ''], ['npm run dev', '/other']]);
   assert.equal(findSame(lib, dev)?.id, lib.scripts[1]?.id);
   assert.equal(findSame(lib, draftOf({ path: '/c.sh' })), undefined);
+});
+
+test('importScripts puts the scripts in a new group, one there is, or none', () => {
+  const drafts = (file: string) => [draftOf({ path: file })];
+  let lib = importScripts({ groups: [], scripts: [] }, { drafts: drafts('/a.sh'), group: { newName: 'app' } }, ids);
+  const group = lib.groups[0]!;
+  assert.equal(group.name, 'app');
+  lib = importScripts(lib, { drafts: drafts('/b.sh'), group: { id: group.id } }, ids);
+  lib = importScripts(lib, { drafts: drafts('/c.sh'), group: null }, ids);
+  assert.deepEqual([lib.groups.length, ...lib.scripts.map((s) => s.groupId)], [1, group.id, group.id, null]);
 });

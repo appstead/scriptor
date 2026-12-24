@@ -41,6 +41,7 @@
     script: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><polygon points="10.5 12.4 15 15.1 10.5 17.8"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v4M10 13h4"/>',
+    import: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
@@ -155,6 +156,7 @@
   <p>Add any <code>.sh</code>, <code>.js</code>, <code>.py</code> or other script, or a command like <code>npm run dev</code> in a folder, put related ones in a group, and run them in a terminal as if you had typed them yourself.</p>
   <div class="empty-actions">
     <button class="btn primary lg" data-action="add-script">${icon('plus')}Add script</button>
+    <button class="btn ghost lg" data-action="import">${icon('import')}Import from project</button>
     <button class="btn ghost lg" data-action="add-group">${icon('folderPlus')}New group</button>
   </div>
 </div>`;
@@ -336,6 +338,7 @@
 
   const actions: Record<string, (target: HTMLElement) => void> = {
     'add-script': (t) => openModal({ kind: 'script', script: null, form: formOf(null, t.dataset['id'] ?? null) }),
+    import: () => api.postMessage({ type: 'import' }),
     'add-group': () => openModal({ kind: 'group', group: null }),
     'edit-script': (t) => {
       const script = scripts.find((s) => s.id === t.dataset['id']);
@@ -450,6 +453,7 @@
   </div>
   <div id="top-tools" class="top-tools hidden">
     <label class="search">${icon('search')}<input id="q" type="text" placeholder="Search scripts   ( / )" autocomplete="off" spellcheck="false" aria-label="Search scripts"></label>
+    <button class="btn ghost" data-action="import" title="Add scripts from package.json, Makefile and script folders">${icon('import')}Import</button>
     <button class="btn ghost" data-action="add-group">${icon('folderPlus')}New group</button>
     <button class="btn primary" data-action="add-script">${icon('plus')}Add script</button>
   </div>

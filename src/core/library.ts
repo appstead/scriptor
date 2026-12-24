@@ -121,6 +121,21 @@ export const findSame = (lib: Library, target: Target): Script | undefined => li
 export const addScripts = (lib: Library, drafts: readonly ScriptDraft[], makeId: MakeId = uuid): Library =>
   drafts.reduce((all, draft) => (findSame(all, draft) ? all : saveScript(all, draft, makeId)), lib);
 
+/** The group scripts are added to: one there is, one to make, or none. */
+export type GroupChoice = { id: string } | { newName: string } | null;
+
+export interface Imports {
+  drafts: readonly ScriptDraft[];
+  group: GroupChoice;
+}
+
+export function importScripts(lib: Library, { drafts, group }: Imports, makeId: MakeId = uuid): Library {
+  const hue = HUES[lib.groups.length % HUES.length] ?? 'violet';
+  const grouped = group && 'newName' in group ? saveGroup(lib, { id: null, name: group.newName, hue }, makeId) : lib;
+  const groupId = group === null ? null : 'id' in group ? group.id : grouped.groups.at(-1)?.id ?? null;
+  return addScripts(grouped, drafts.map((draft) => ({ ...draft, groupId })), makeId);
+}
+
 export const removeScript = (lib: Library, id: ScriptId): Library => ({ ...lib, scripts: lib.scripts.filter((s) => s.id !== id) });
 
 export function saveGroup(lib: Library, draft: GroupDraft, makeId: MakeId = uuid): Library {

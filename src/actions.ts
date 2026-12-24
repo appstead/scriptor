@@ -3,10 +3,12 @@ import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
-import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
+import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
+import type { Imports } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
+import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
 import type { Store } from './store';
 
@@ -54,13 +56,39 @@ export class Actions {
     if (known.some((s) => started.includes(s.id))) await this.store.update((lib) => markRun(lib, started, Date.now()));
   }
 
-  async addFiles(files: readonly string[]): Promise<void> {
+  addFiles(files: readonly string[]): Promise<void> {
+    return this.add({ drafts: files.map((file) => draftOf({ path: file })), group: null });
+  }
+
+  /** Offers what the open project has to run; without a project, asks for a folder first. */
+  async importProject(): Promise<void> {
+    if (vscode.workspace.workspaceFolders?.length) await this.importFrom(undefined);
+    else await this.importFolder();
+  }
+
+  /** Offers what one folder has to run, and asks for the folder when none is given. */
+  async importFolder(folder?: string): Promise<void> {
+    const from = folder ?? (await this.pick('folder', ''));
+    if (from) await this.importFrom(from);
+  }
+
+  private async importFrom(folder: string | undefined): Promise<void> {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showInformationMessage('Scriptor imports scripts only when you trust the folder that is open.');
+      return;
+    }
+    const imports = await pickImports({ library: this.store.get(), folder });
+    if (imports) await this.add(imports);
+  }
+
+  /** Adds the scripts the library does not have, and says what came of it. */
+  private async add(imports: Imports): Promise<void> {
     const before = this.store.get().scripts.length;
-    await this.store.update((lib) => addScripts(lib, files.map((file) => draftOf({ path: file }))));
+    await this.store.update((lib) => importScripts(lib, imports));
     const added = this.store.get().scripts.slice(before);
     const [first] = added;
     if (!first) {
-      vscode.window.showInformationMessage(files.length === 1 ? 'This file is already in Scriptor.' : 'These files are already in Scriptor.');
+      vscode.window.showInformationMessage(imports.drafts.length === 1 ? 'This script is already in Scriptor.' : 'These scripts are already in Scriptor.');
     } else if (added.length === 1) {
       const edit = await vscode.window.showInformationMessage(`Added "${first.name}" to Scriptor.`, 'Edit');
       if (edit) await vscode.commands.executeCommand('scriptor.editScript', first.id);

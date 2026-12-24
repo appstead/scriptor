@@ -80,6 +80,8 @@ export function activate(context: vscode.ExtensionContext): void {
     on('scriptor.addScript', (arg) => dashboard({ type: 'addScript', groupId: groupIdOf(arg) ?? null })),
     onFiles('scriptor.addFile', (files) => actions.addFiles(files)),
     onFiles('scriptor.runFile', (files) => actions.runFiles(files)),
+    on('scriptor.importProject', () => actions.importProject()),
+    vscode.commands.registerCommand('scriptor.importFolder', (clicked: unknown) => actions.importFolder(clicked instanceof vscode.Uri ? clicked.fsPath : undefined)),
     on('scriptor.addGroup', () => dashboard({ type: 'addGroup' })),
     on('scriptor.run', async (arg) => {
       const id = scriptIdOf(arg) ?? (await pickScript('Run which script?'));

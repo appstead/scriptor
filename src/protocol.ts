@@ -29,6 +29,7 @@ export interface ScriptView {
 
 export type ClientMessage =
   | { type: 'ready' }
+  | { type: 'import' }
   | { type: 'run'; id: string }
   | { type: 'runWithArgs'; id: string }
   | { type: 'runGroup'; id: string }
@@ -86,7 +87,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   const id = str(raw, 'id');
   switch (raw['type']) {
     case 'ready':
-      return { type: 'ready' };
+    case 'import':
+      return { type: raw['type'] };
     case 'run':
     case 'runWithArgs':
     case 'runGroup':

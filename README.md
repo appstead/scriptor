@@ -11,13 +11,14 @@ A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and mor
 
   *Default arguments* are added to every plain *Run*. Choose a group if you want one.
 - **From the Explorer**: right-click a script file, or its editor tab, and choose *Add to Scriptor* or *Run in Scriptor*. The second runs the file without adding it; a file you have already added runs with its own interpreter and arguments. Several selected files work too.
+- **Import**: *Import from Project…* finds what the open project has to run: the scripts of every `package.json` (with npm, pnpm, yarn or bun, by the lock file), the targets of a `Makefile`, and the script files in `scripts`, `script`, `bin` and `tools`. Tick what you want and choose a group. *Import from Folder…* does the same for any one folder, e.g. `~/bin`; it is on the right-click menu of folders too.
 - **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal.
 - **Run**: opens a terminal named after the script, in the script's folder (or the command's folder), and types the command. Each run is a new terminal, so a running server is never interrupted.
 - **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. It is on the card next to *Run*, in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶. Right-click to run with arguments, edit, open the file, reveal, remove.
 - **Run Script…** in the Command Palette runs any script from a quick pick.
 
-Scriptor also works in a folder you have not trusted (Restricted Mode): VS Code asks whether you trust the folder before it opens a terminal there.
+Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it is off: VS Code asks whether you trust the folder before it opens a terminal there.
 
 Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file or working directory is gone, or a command whose folder is gone, is marked *Not found*.
 

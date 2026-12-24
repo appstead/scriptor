@@ -10,16 +10,17 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/store.ts` | `Store`: the library in `globalState`, and the event that it changed |
 | `src/actions.ts` | `Actions`: run, open, reveal, remove, pick a file; the tree, the commands and the dashboard all go through it |
 | `src/argsPicker.ts` | the quick pick that asks for the arguments of a run |
+| `src/inputs.ts` | what fills the placeholders: values asked for, paths of the editor |
 | `src/disk.ts` | what a script needs on disk, and whether it is there |
 | `src/tree.ts` | `ScriptTree`: the *Scripts* view |
 | `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
-| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered) |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line) |
 | `media/app.ts`, `media/app.css` | the dashboard page; `media/globals.d.ts` brings it the types of `src/` |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
 
-**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written, and the arguments of the run (the script's own, or those asked for by `runWithArgs`) go after it, unquoted. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table and a test.
+**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written, and the arguments of the run (the script's own, or those asked for by `runWithArgs`) go after it, unquoted. Only the placeholders of `placeholders.ts` are replaced; they all have a prefix, because `${file}` belongs to the shell. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table and a test.
 
 **The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
 

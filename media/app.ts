@@ -240,7 +240,7 @@
 <div class="modal-body">
   <div class="seg" role="group" aria-label="What to run">${tab('file', 'Script file', 'script')}${tab('command', 'Command', 'terminal')}</div>
   ${what}
-  ${field('Default arguments', `<input id="f-args" type="text" spellcheck="false" autocomplete="off" placeholder="--env prod --verbose" value="${esc(form.args)}">`, 'optional')}
+  ${field('Default arguments', `<input id="f-args" type="text" spellcheck="false" autocomplete="off" placeholder="--verbose   or   --env \${input:env|dev|prod}" value="${esc(form.args)}">`, 'optional')}
   ${field('Name', `<input id="f-name" type="text" autocomplete="off" placeholder="${esc(namePlaceholder(form))}" value="${esc(form.name)}">`, 'optional')}
   ${field('Description', `<textarea id="f-description" rows="2" placeholder="What does this script do?">${esc(form.description)}</textarea>`, 'optional')}
   ${field('Group', `<div class="select"><select id="f-group">${groupOptions}</select>${icon('chevron')}</div>`)}

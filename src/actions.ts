@@ -2,17 +2,18 @@ import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
-import { buildCommand, locationOf, shellKind, workDirOf } from './core/command';
+import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
 import { forgetAllArgs, forgetArgs, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
+import { fillPlaceholders, findPlaceholders } from './core/placeholders';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
+import { askInputs, openPaths } from './inputs';
 import type { Store } from './store';
 
-interface LaunchOptions {
+/** A script and the arguments of one run of it. */
+interface Run {
   script: Script;
   args: string;
-  /** The terminal is shown without taking the focus. */
-  keepFocus?: boolean;
 }
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
@@ -30,10 +31,7 @@ export class Actions {
   /** Runs the scripts with their default arguments, each in a terminal of its own. */
   async run(ids: readonly ScriptId[]): Promise<void> {
     const scripts = ids.map((id) => this.script(id)).filter((s): s is Script => !!s);
-    const started: ScriptId[] = [];
-    for (const [i, script] of scripts.entries()) {
-      if (await this.launch({ script, args: script.args, keepFocus: i < scripts.length - 1 })) started.push(script.id);
-    }
+    const started = await this.start(scripts.map((script) => ({ script, args: script.args })));
     if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
   }
 
@@ -43,7 +41,8 @@ export class Actions {
     if (!script) return;
     const args = await askArgs({ script, forget: (old) => this.store.update((lib) => forgetArgs(lib, id, old)) });
     if (args === undefined) return;
-    if (await this.launch({ script, args })) await this.store.update((lib) => rememberArgs(markRun(lib, [id], Date.now()), id, args));
+    const started = await this.start([{ script, args }]);
+    if (started.length) await this.store.update((lib) => rememberArgs(markRun(lib, started, Date.now()), id, args));
   }
 
   async clearArgsHistory(): Promise<void> {
@@ -51,17 +50,49 @@ export class Actions {
     if (yes === 'Clear') await this.store.update(forgetAllArgs);
   }
 
-  /** Types the script into a new terminal, the same as running it by hand; false when it is not on disk. */
-  private async launch({ script, args, keepFocus = false }: LaunchOptions): Promise<boolean> {
-    const missing = await missingPath(script);
-    if (missing) {
-      vscode.window.showErrorMessage(`Scriptor: "${script.name}" cannot run, ${missing} was not found.`);
-      return false;
+  /**
+   * Types each script into a new terminal, the same as running it by hand, and returns the ones started. Everything is
+   * asked for before the first terminal opens, so a cancelled question starts none.
+   */
+  private async start(runs: readonly Run[]): Promise<ScriptId[]> {
+    const ready: { script: Script; line: string }[] = [];
+    for (const run of runs) {
+      const problem = await this.problemOf(run);
+      if (problem) {
+        vscode.window.showErrorMessage(`Scriptor: "${run.script.name}" cannot run, ${problem}`);
+        continue;
+      }
+      const line = await this.lineOf(run);
+      if (line === undefined) return [];
+      ready.push({ script: run.script, line });
     }
-    const terminal = vscode.window.createTerminal({ name: `▶ ${script.name}`, cwd: workDirOf(script), iconPath: new vscode.ThemeIcon('play-circle') });
-    terminal.show(keepFocus);
-    terminal.sendText(buildCommand({ script, args, shell: shellKind(vscode.env.shell), platform: process.platform }));
-    return true;
+    for (const [i, { script, line }] of ready.entries()) {
+      const terminal = vscode.window.createTerminal({ name: `▶ ${script.name}`, cwd: workDirOf(script), iconPath: new vscode.ThemeIcon('play-circle') });
+      terminal.show(i < ready.length - 1);
+      terminal.sendText(line);
+    }
+    return ready.map(({ script }) => script.id);
+  }
+
+  /** What the run needs and does not have, or null. */
+  private async problemOf({ script, args }: Run): Promise<string | null> {
+    const missing = await missingPath(script);
+    if (missing) return `${missing} was not found.`;
+    const needs = findPlaceholders(`${script.command} ${args}`);
+    const open = openPaths();
+    if (needs.file && !open.file) return 'it takes the file of the active editor. Go to that file, then run the script from the sidebar or the Command Palette.';
+    if (needs.workspaceFolder && !open.workspaceFolder) return 'it takes the folder of the project, and none is open.';
+    return null;
+  }
+
+  /** The line to type, with the values it asks for; undefined when the user cancelled. */
+  private async lineOf({ script, args }: Run): Promise<string | undefined> {
+    const shell = shellKind(vscode.env.shell);
+    const { file = '', workspaceFolder = '' } = openPaths();
+    const inputs = await askInputs({ title: `Run "${script.name}"`, inputs: findPlaceholders(`${script.command} ${args}`).inputs });
+    if (!inputs) return undefined;
+    const values = { inputs, file: quote(file, shell), workspaceFolder: quote(workspaceFolder, shell) };
+    return buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: fillPlaceholders(args, values), shell, platform: process.platform });
   }
 
   runGroup(id: GroupId): Promise<void> {

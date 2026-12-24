@@ -38,4 +38,18 @@ Under *Advanced* a script can have its own interpreter (e.g. `/venv/bin/python -
 
 The arguments history is stored as plain text with the scripts, so keep passwords and tokens out of arguments: pass them in environment variables. *Scriptor: Clear Arguments History…* empties it.
 
+### Values asked for before a run
+
+A command or arguments can hold values that Scriptor fills in just before the run, e.g. `--env ${input:env|dev|staging|prod}`:
+
+| Written | What happens |
+|---|---|
+| `${input:env}` | asks for a value named *env* |
+| `${input:port=3000}` | asks, starting from `3000` |
+| `${input:env\|dev\|staging\|prod}` | offers a list to pick from |
+| `${vscode:file}` | the path of the file in the active editor |
+| `${vscode:workspaceFolder}` | the path of the open project |
+
+A name used twice is asked for once. What you enter goes into the line as it is, so quote it yourself if it may have spaces: `"${input:message}"`. The two paths come already quoted for your shell: write them without quotes. Anything else, like `${HOME}` or `${file}`, is left to the shell. *Run all* asks for everything before it opens the first terminal, and Esc runs nothing.
+
 Scripts and groups are stored in VS Code's global state on this machine; they are not synced, because the paths are machine-specific.

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Store } from './src/store';
+import { Runs } from './src/runs';
 import { Actions } from './src/actions';
 import { ScriptTree } from './src/tree';
 import { DashboardPanel } from './src/panel';
@@ -23,13 +24,14 @@ const filesOf = (clicked: unknown, selected: unknown): string[] =>
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
-  const actions = new Actions(store);
-  const tree = new ScriptTree(store, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
+  const runs = new Runs();
+  const actions = new Actions(store, runs);
+  const tree = new ScriptTree(store, runs, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
   const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true });
   const checkDisk = (): void => {
     if (view.visible) void tree.checkDisk();
   };
-  const dashboard = (request?: Parameters<typeof DashboardPanel.show>[3]): void => DashboardPanel.show(context, store, actions, request);
+  const dashboard = (request?: Parameters<typeof DashboardPanel.show>[0]['request']): void => DashboardPanel.show({ context, store, runs, actions, request });
 
   async function pickScript(placeHolder: string): Promise<ScriptId | undefined> {
     const { scripts, groups } = store.get();
@@ -42,6 +44,15 @@ export function activate(context: vscode.ExtensionContext): void {
       { placeHolder, matchOnDescription: true, matchOnDetail: true }
     );
     return picked?.id;
+  }
+
+  async function pickRunning(placeHolder: string): Promise<ScriptId | undefined> {
+    const live = store.get().scripts.filter((s) => runs.isLive(s.id));
+    if (!live.length) {
+      vscode.window.showInformationMessage('No script of Scriptor is running in this window.');
+      return undefined;
+    }
+    return (await vscode.window.showQuickPick(live.map((s) => ({ label: s.name, detail: summaryOf(s), id: s.id })), { placeHolder }))?.id;
   }
 
   async function pickGroup(placeHolder: string): Promise<GroupId | undefined> {
@@ -67,6 +78,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     store,
+    runs,
     tree,
     view,
     view.onDidChangeVisibility(checkDisk),
@@ -95,6 +107,22 @@ export function activate(context: vscode.ExtensionContext): void {
     on('scriptor.runGroup', async (arg) => {
       const id = groupIdOf(arg) ?? (await pickGroup('Run all scripts of which group?'));
       if (id) await actions.runGroup(id);
+    }),
+    on('scriptor.stop', async (arg) => {
+      const id = scriptIdOf(arg) ?? (await pickRunning('Stop which script?'));
+      if (id) await actions.stop([id]);
+    }),
+    on('scriptor.restart', async (arg) => {
+      const id = scriptIdOf(arg) ?? (await pickRunning('Restart which script?'));
+      if (id) await actions.restart(id);
+    }),
+    on('scriptor.stopGroup', (arg) => {
+      const id = groupIdOf(arg);
+      return id && actions.stopGroup(id);
+    }),
+    on('scriptor.showTerminal', (arg) => {
+      const id = scriptIdOf(arg);
+      if (id) actions.showTerminal(id);
     }),
     on('scriptor.editScript', (arg) => {
       const id = scriptIdOf(arg);

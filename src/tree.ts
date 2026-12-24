@@ -1,11 +1,20 @@
 import * as vscode from 'vscode';
 import { isDeepStrictEqual } from 'util';
 import { scriptKind, summaryOf } from './core/command';
+import { isLive } from './core/runs';
 import { missingPath } from './disk';
 import type { Group, Hue, Script, ScriptId } from './core/types';
+import type { Runs, ShownRun } from './runs';
 import type { Store } from './store';
 
 export type TreeNode = { kind: 'group'; group: Group; count: number } | { kind: 'script'; script: Script };
+
+/** What the last run has to say, or null when that is nothing new. */
+function statusOf(run: ShownRun | undefined): string | null {
+  if (!run) return null;
+  if (isLive(run.state)) return 'Running';
+  return run.state.kind === 'ended' && run.state.outcome === 'failed' ? `Exit ${run.state.code}` : null;
+}
 
 /** The Scripts view: groups first, then the scripts that have none. */
 export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
@@ -18,10 +27,12 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
 
   constructor(
     private readonly store: Store,
+    private readonly runs: Runs,
     /** The folder of the icons. */
     private readonly icons: vscode.Uri
   ) {
-    this.subscription = store.onDidChange(() => this.changed.fire());
+    const redraw = (): void => this.changed.fire();
+    this.subscription = vscode.Disposable.from(store.onDidChange(redraw), runs.onDidChange(redraw));
   }
 
   /** Looks for the scripts on disk, and redraws the view when what is missing has changed. */
@@ -57,24 +68,29 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
       item.id = `g:${node.group.id}`;
       item.description = String(node.count);
       item.iconPath = this.icon('group', node.group.hue);
-      item.contextValue = 'group';
+      const live = this.store.get().scripts.some((s) => s.groupId === node.group.id && this.runs.isLive(s.id));
+      item.contextValue = live ? 'group.running' : 'group';
       return item;
     }
     const { script } = node;
     const missing = this.missing.get(script.id);
+    const run = this.runs.shown(script.id);
+    const live = isLive(run?.state);
     const item = new vscode.TreeItem(script.name, vscode.TreeItemCollapsibleState.None);
     item.id = `s:${script.id}`;
-    item.description = missing ? 'Not found' : scriptKind(script).label;
+    item.description = statusOf(run) ?? (missing ? 'Not found' : scriptKind(script).label);
     const where = script.type === 'file' ? `\`${summaryOf(script)}\`` : `\`${summaryOf(script)}\` in \`${script.cwd}\``;
     item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
-    item.iconPath = missing ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : this.icon('key', this.store.get().groups.find((g) => g.id === script.groupId)?.hue ?? 'none');
-    // The menus of package.json: a script that is missing can be edited or removed, not run or opened.
-    item.contextValue = missing ? 'missing' : script.type === 'file' ? 'script' : 'command';
+    const hue = this.store.get().groups.find((g) => g.id === script.groupId)?.hue ?? 'none';
+    item.iconPath = missing && !live ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : this.icon(live ? 'live' : 'key', hue);
+    // The menus of package.json: a script that is missing can be edited or removed, not run or opened; one that runs can
+    // be stopped, and an open terminal can be shown.
+    item.contextValue = [missing ? 'missing' : script.type === 'file' ? 'script' : 'command', live && 'running', run?.open && 'open'].filter(Boolean).join('.');
     return item;
   }
 
   /** The same shapes and colours as on the dashboard. */
-  private icon(shape: 'group' | 'key', hue: Hue | 'none'): vscode.Uri {
+  private icon(shape: 'group' | 'key' | 'live', hue: Hue | 'none'): vscode.Uri {
     return vscode.Uri.joinPath(this.icons, `${shape}-${hue}.svg`);
   }
 

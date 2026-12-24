@@ -214,10 +214,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .face h3 { overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .face code { display: block; overflow: hidden; margin: 3px 0 4px; color: var(--muted); font-size: 11.5px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .face p { display: flex; align-items: center; gap: 4px; min-height: 16px; color: var(--muted); font-size: 11.5px; }
+.face p span { display: flex; align-items: center; gap: 4px; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
 .face p .i { width: 13px; height: 13px; stroke-width: 2.4; }
 
 .key:has(.press):hover .cap, .key:has(.press:focus-visible) .cap { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 50%, var(--edge)); background: color-mix(in srgb, var(--c) 10%, var(--face)); }
-.key:has(.press):active:not(:has(.tools :active, .choice :active)) .cap { transform: translateY(4px); background: color-mix(in srgb, var(--c) 45%, var(--face)); }
+.key:not(.live):has(.press):active:not(:has(.tools :active, .choice :active)) .cap { transform: translateY(4px); background: color-mix(in srgb, var(--c) 45%, var(--face)); }
 
 .tools { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; }
 .key:hover .tools, .tools:focus-within, .missing .tools { opacity: 1; }
@@ -233,6 +236,22 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .choice button { height: 30px; padding: 0 12px; border-radius: 8px; box-shadow: 0 3px 0 var(--side); font-size: 12.5px; font-weight: 600; }
 .wide .tools { top: 8px; bottom: auto; }
 
+/* A script that runs: the key stays down and is lit all over. */
+.key.live { background: none; box-shadow: 0 0 22px -4px color-mix(in srgb, var(--c) 65%, transparent); }
+.h-none .key.live { --c: #b4b6bd; }
+.key.live:has(.press) .cap { transform: translateY(4px); border-color: color-mix(in srgb, #fff 45%, var(--c)); background: var(--c); color: var(--ink); }
+.live .face code, .live .face p { color: color-mix(in srgb, var(--c) 18%, var(--ink)); }
+.live .face p { gap: 7px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lamp { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.live .tools { opacity: 1; }
+.live .tools .icon-btn { opacity: 0; transition: opacity 0.12s; }
+.live:hover .icon-btn, .live .icon-btn:focus-visible { opacity: 1; }
+.live .tools .icon-btn, .live .small-btn { border-color: color-mix(in srgb, #fff 60%, var(--c)); background: color-mix(in srgb, #fff 40%, var(--c)); box-shadow: 0 2px 0 color-mix(in srgb, #000 30%, var(--c)); color: var(--ink); }
+.live .tools .icon-btn:hover, .live .small-btn:hover { background: color-mix(in srgb, #fff 58%, var(--c)); }
+.live.wide .tools { top: auto; bottom: 10px; }
+.stop { display: inline-flex; align-items: center; gap: 5px; }
+.stop .i { width: 13px; height: 13px; }
+
 .key.missing { background: var(--edge); }
 .missing .cap { border-style: dashed; background: color-mix(in srgb, var(--face) 40%, var(--bg)); }
 .missing h3 { color: var(--muted); }
@@ -246,7 +265,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .menu button:hover, .menu button:focus { outline: 0; background: color-mix(in srgb, var(--fg) 12%, transparent); }
 .menu small { display: block; color: var(--muted); font-size: 11.5px; }
 .menu hr { height: 1px; margin: 6px 8px; border: 0; background: var(--mini-edge); }
-.menu hr + button, .menu hr + button .i { color: var(--bad); }
+.menu [data-action="remove-script"], .menu [data-action="remove-script"] .i { color: var(--bad); }
 
 /* ---------- empty ---------- */
 
@@ -345,6 +364,8 @@ body.vscode-light .toast.error .i { color: #ff8a7f; }
   .top .label, .bar .label { display: none; }
   .top .btn { width: 34px; padding: 0; }
   .top { gap: 8px; }
+  .group > header .label { display: none; }
+  .group > header .quiet .i { width: 16px; height: 16px; }
   .bar .btn.loud { width: 46px; padding: 0; }
   .keys { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
   .cap { padding: 0 12px 0 14px; }

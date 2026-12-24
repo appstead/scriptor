@@ -2,10 +2,10 @@
 // by event delegation on `data-action`. The run bar, the menu and the dialog live outside the board, so redrawing
 // the board never steals focus.
 import { HUES } from '../src/core/types.js';
-import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from '../src/protocol.js';
+import type { ClientMessage, GroupView, HostMessage, KindView, RunView, ScriptView } from '../src/protocol.js';
 import { defaultName, formOf, groupDialogHtml, hintHtml, newForm, previewKeyHtml, scriptDialogHtml, typeOf } from './dialogs.js';
 import type { ScriptForm } from './dialogs.js';
-import { button, esc, icon } from './html.js';
+import { button, esc, icon, lasted } from './html.js';
 import { boardHtml, emptyHtml, hueClass, menuHtml } from './keys.js';
 import { barRows, suggestionsHtml } from './runBar.js';
 import type { BarRow } from './runBar.js';
@@ -21,6 +21,7 @@ const post = (message: ClientMessage): void => api.postMessage(message);
 let groups: GroupView[] = [];
 let scripts: ScriptView[] = [];
 let kinds: Record<string, KindView> = {};
+let runs: ReadonlyMap<string, RunView> = new Map();
 let loaded = false;
 const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
 
@@ -56,7 +57,10 @@ function focusCopy(old: HTMLElement): void {
   const { action, id, value: chosen } = old.dataset;
   if (!action) return;
   const same = (b: HTMLElement): boolean => b.dataset['action'] === action && b.dataset['id'] === id && b.dataset['value'] === chosen;
-  [...document.querySelectorAll<HTMLElement>('[data-action]')].find(same)?.focus({ preventScroll: true });
+  // Stop is gone once the script is over, and so is a choice while it runs: then the key itself.
+  const key = (b: HTMLElement): boolean => b.classList.contains('press') && b.dataset['id'] === id;
+  const buttons = [...document.querySelectorAll<HTMLElement>('[data-action]')];
+  (buttons.find(same) ?? buttons.find(key))?.focus({ preventScroll: true });
 }
 
 function giveFocusBack(): void {
@@ -72,7 +76,7 @@ function renderBoard(): void {
   const empty = !scripts.length && !groups.length;
   el('top').classList.toggle('hidden', empty);
   el('bar').classList.toggle('hidden', empty);
-  el('board').innerHTML = empty ? emptyHtml() : boardHtml({ groups, scripts, collapsed });
+  el('board').innerHTML = empty ? emptyHtml() : boardHtml({ groups, scripts, runs, collapsed });
 }
 
 // ---------- run bar ----------
@@ -140,7 +144,7 @@ function recentOf(target: HTMLElement): { script: ScriptView; args: string } | n
 function openMenu(script: ScriptView, at: { right: number; top: number; bottom: number }): void {
   const menu = el('menu');
   if (menu.classList.contains('hidden')) opener = focused();
-  menu.innerHTML = menuHtml(script);
+  menu.innerHTML = menuHtml(script, runs.get(script.id));
   menu.classList.remove('hidden');
   const { width, height } = menu.getBoundingClientRect();
   const below = at.bottom + 6 + height <= window.innerHeight;
@@ -321,6 +325,10 @@ const actions: Record<string, (target: HTMLElement) => void> = {
     if (recent) post({ type: 'forgetArgs', id: recent.script.id, args: recent.args });
   },
   'run-group': (t) => post({ type: 'runGroup', id: t.dataset['id'] ?? '' }),
+  'stop-group': (t) => post({ type: 'stopGroup', id: t.dataset['id'] ?? '' }),
+  stop: (t) => post({ type: 'stop', id: t.dataset['id'] ?? '' }),
+  restart: (t) => post({ type: 'restart', id: t.dataset['id'] ?? '' }),
+  'show-terminal': (t) => post({ type: 'showTerminal', id: t.dataset['id'] ?? '' }),
   'open-file': (t) => post({ type: 'openFile', id: t.dataset['id'] ?? '' }),
   reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),
   'remove-script': (t) => post({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
@@ -406,6 +414,10 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       // The group whose dialog is open was removed.
       if (modal?.kind === 'group' && modal.id !== null && !groups.some((g) => g.id === (modal as Modal).id)) closeModal();
       return;
+    case 'runs':
+      runs = new Map(m.runs.map((run) => [run.id, run]));
+      keepFocus(renderBoard);
+      return;
     case 'picked':
       return picked(m.target, m.path);
     case 'addScript':
@@ -451,4 +463,7 @@ el('app').innerHTML = `<header id="top" class="top hidden">
 
 // "5 min ago" ages while the page stays open; not while something is open over the board.
 setInterval(() => !modal && !menuOpen() && !rows.length && keepFocus(renderBoard), 30000);
+setInterval(() => {
+  for (const time of document.querySelectorAll<HTMLElement>('[data-since]')) time.textContent = lasted(Number(time.dataset['since']));
+}, 1000);
 post({ type: 'ready' });

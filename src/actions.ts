@@ -10,6 +10,7 @@ import type { Group, GroupId, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
 import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
+import type { Runs } from './runs';
 import type { Store } from './store';
 
 /** A script and the arguments of one run of it. */
@@ -22,7 +23,10 @@ interface Run {
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
 export class Actions {
-  constructor(private readonly store: Store) {}
+  constructor(
+    private readonly store: Store,
+    private readonly runs: Runs
+  ) {}
 
   script(id: ScriptId): Script | undefined {
     return this.store.get().scripts.find((s) => s.id === id);
@@ -133,21 +137,19 @@ export class Actions {
    * asked for before the first terminal opens, so a cancelled question starts none.
    */
   private async start(runs: readonly Run[]): Promise<ScriptId[]> {
-    const ready: { script: Script; line: string }[] = [];
+    const ready: { script: Script; line: string; args: string }[] = [];
     for (const run of runs) {
       const problem = await this.problemOf(run);
       if (problem) {
         vscode.window.showErrorMessage(`Scriptor: "${run.script.name}" cannot run, ${problem}`);
         continue;
       }
-      const line = await this.lineOf(run);
-      if (line === undefined) return [];
-      ready.push({ script: run.script, line });
+      const typed = await this.lineOf(run);
+      if (!typed) return [];
+      ready.push({ script: run.script, ...typed });
     }
-    for (const [i, { script, line }] of ready.entries()) {
-      const terminal = vscode.window.createTerminal({ name: `▶ ${script.name}`, cwd: workDirOf(script), iconPath: new vscode.ThemeIcon('play-circle') });
-      terminal.show(i < ready.length - 1);
-      terminal.sendText(line);
+    for (const [i, { script, line, args }] of ready.entries()) {
+      this.runs.start({ id: script.id, name: script.name, cwd: workDirOf(script), line, args, keepFocus: i < ready.length - 1 });
     }
     return ready.map(({ script }) => script.id);
   }
@@ -163,18 +165,41 @@ export class Actions {
     return null;
   }
 
-  /** The line to type, with the values it asks for; undefined when the user cancelled. */
-  private async lineOf({ script, args, answers = new Map() }: Run): Promise<string | undefined> {
+  /** The line to type and the arguments in it, with the values it asks for; undefined when the user cancelled. */
+  private async lineOf({ script, args, answers = new Map() }: Run): Promise<{ line: string; args: string } | undefined> {
     const shell = shellKind(vscode.env.shell);
     const { file = '', workspaceFolder = '' } = openPaths();
     const inputs = await askInputs({ title: `Run "${script.name}"`, inputs: findPlaceholders(`${script.command} ${args}`).inputs, answers });
     if (!inputs) return undefined;
     const values = { inputs, file: quote(file, shell), workspaceFolder: quote(workspaceFolder, shell) };
-    return buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: fillPlaceholders(args, values), shell, platform: process.platform });
+    const filled = fillPlaceholders(args, values);
+    return { line: buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: filled, shell, platform: process.platform }), args: filled };
   }
 
+  /** Runs the scripts of the group, except those that are running already. */
   runGroup(id: GroupId): Promise<void> {
-    return this.run(this.store.get().scripts.filter((s) => s.groupId === id).map((s) => s.id));
+    return this.run(this.idsOf(id).filter((script) => !this.runs.isLive(script)));
+  }
+
+  async stop(ids: readonly ScriptId[]): Promise<void> {
+    await Promise.all(ids.map((id) => this.runs.stop(id)));
+  }
+
+  stopGroup(id: GroupId): Promise<void> {
+    return this.stop(this.idsOf(id).filter((script) => this.runs.isLive(script)));
+  }
+
+  /** Stops the script and types the same line again. */
+  async restart(id: ScriptId): Promise<void> {
+    if (await this.runs.restart(id)) await this.store.update((lib) => markRun(lib, [id], Date.now()));
+  }
+
+  showTerminal(id: ScriptId): void {
+    this.runs.showTerminal(id);
+  }
+
+  private idsOf(id: GroupId): ScriptId[] {
+    return this.store.get().scripts.filter((s) => s.groupId === id).map((s) => s.id);
   }
 
   async openFile(id: ScriptId): Promise<void> {

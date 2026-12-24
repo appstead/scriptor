@@ -8,6 +8,7 @@ import { parseClientMessage } from './protocol';
 import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from './protocol';
 import type { Actions } from './actions';
 import { missingPath } from './disk';
+import type { Runs } from './runs';
 import type { Store } from './store';
 
 /** By extension: the dialog says what a typed path is, and what runs it. */
@@ -18,6 +19,13 @@ const KINDS: Readonly<Record<string, KindView>> = Object.fromEntries(
   })
 );
 
+interface DashboardOptions {
+  context: vscode.ExtensionContext;
+  store: Store;
+  runs: Runs;
+  actions: Actions;
+}
+
 /** The Scriptor dashboard: one panel for the whole window. */
 export class DashboardPanel {
   private static current: DashboardPanel | undefined;
@@ -25,19 +33,21 @@ export class DashboardPanel {
   private queued: HostMessage[] = [];
   private readonly disposables: vscode.Disposable[] = [];
   private readonly panel: vscode.WebviewPanel;
+  private readonly store: Store;
+  private readonly runs: Runs;
+  private readonly actions: Actions;
 
   /** Opens the dashboard, or brings it forward; `request` is shown once the page is up. */
-  static show(context: vscode.ExtensionContext, store: Store, actions: Actions, request?: HostMessage): void {
-    const open = DashboardPanel.current ?? (DashboardPanel.current = new DashboardPanel(context, store, actions));
+  static show({ request, ...options }: DashboardOptions & { request?: HostMessage | undefined }): void {
+    const open = DashboardPanel.current ?? (DashboardPanel.current = new DashboardPanel(options));
     open.panel.reveal(undefined, false);
     if (request) open.post(request);
   }
 
-  private constructor(
-    context: vscode.ExtensionContext,
-    private readonly store: Store,
-    private readonly actions: Actions
-  ) {
+  private constructor({ context, store, runs, actions }: DashboardOptions) {
+    this.store = store;
+    this.runs = runs;
+    this.actions = actions;
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
     const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
     this.panel = vscode.window.createWebviewPanel('scriptor.dashboard', 'Scriptor', vscode.ViewColumn.One, {
@@ -53,7 +63,8 @@ export class DashboardPanel {
         const message = parseClientMessage(raw);
         if (message) void this.handle(message).catch((e: unknown) => this.toast('error', e instanceof Error ? e.message : String(e)));
       }),
-      this.store.onDidChange(() => void this.sendState())
+      this.store.onDidChange(() => void this.sendState()),
+      this.runs.onDidChange(() => this.sendRuns())
     );
   }
 
@@ -64,6 +75,11 @@ export class DashboardPanel {
 
   private toast(kind: 'ok' | 'error', text: string): void {
     this.post({ type: 'toast', kind, text });
+  }
+
+  private sendRuns(): void {
+    // Nothing is lost before the page is up: it is sent all of them then.
+    if (this.ready) this.post({ type: 'runs', runs: this.runs.allShown() });
   }
 
   private async sendState(): Promise<void> {
@@ -93,6 +109,7 @@ export class DashboardPanel {
     switch (message.type) {
       case 'ready':
         this.ready = true;
+        this.sendRuns();
         await this.sendState();
         for (const m of this.queued.splice(0)) void this.panel.webview.postMessage(m);
         return;
@@ -106,6 +123,14 @@ export class DashboardPanel {
         return this.actions.importProject();
       case 'runGroup':
         return this.actions.runGroup(message.id as GroupId);
+      case 'stop':
+        return this.actions.stop([message.id as ScriptId]);
+      case 'stopGroup':
+        return this.actions.stopGroup(message.id as GroupId);
+      case 'restart':
+        return this.actions.restart(message.id as ScriptId);
+      case 'showTerminal':
+        return this.actions.showTerminal(message.id as ScriptId);
       case 'openFile':
         return this.actions.openFile(message.id as ScriptId);
       case 'reveal':

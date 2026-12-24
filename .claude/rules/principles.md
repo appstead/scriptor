@@ -115,7 +115,7 @@ export function createScriptIndex() {
 ```
 
 ### Disposables
-Anything that registers a listener, watcher or timer is pushed to `context.subscriptions` or returned as a `vscode.Disposable`. What lives as long as the dashboard is disposed with it (`DashboardPanel.dispose`). A resource with no owner leaks across window reloads. The one exception is the terminal of a run: it belongs to the user, and Scriptor never closes it.
+Anything that registers a listener, watcher or timer is pushed to `context.subscriptions` or returned as a `vscode.Disposable`. What lives as long as the dashboard is disposed with it (`DashboardPanel.dispose`). A resource with no owner leaks across window reloads. The one exception is the terminal of a run: it belongs to the user, and Scriptor closes it only when the user agrees to that, for a script that Ctrl+C does not stop.
 
 ### Inheritance
 Composition is usually the better choice over deep class hierarchies. Inheritance 2+ levels deep is a signal to reconsider the design.

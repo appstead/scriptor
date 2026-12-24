@@ -5,6 +5,9 @@ export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.ch
 const ICONS = {
   play: '<path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" fill="currentColor" stroke="none"/>',
   enter: '<path d="M19 5v6a3 3 0 0 1-3 3H5"/><path d="m9 10-4 4 4 4"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none"/>',
+  restart: '<path d="M19 12a7 7 0 1 1-2.2-5.1L19 9"/><path d="M19 4.5V9h-4.5"/>',
+  terminal: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   import: '<path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/>',
   args: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.4"/><circle cx="8" cy="16" r="2.4"/>',
@@ -36,6 +39,14 @@ export const iconButton = (action: string, id: string, name: IconName, label: st
   `<button class="icon-btn" data-action="${action}" data-id="${esc(id)}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
 
 export const basename = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
+
+/** How long it has been, as on a stopwatch: `2:14`, `1:02:14`. */
+export function lasted(since: number): string {
+  const s = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const [h, m] = [Math.floor(s / 3600), Math.floor(s / 60) % 60];
+  return `${h ? `${h}:${two(m)}` : m}:${two(s % 60)}`;
+}
 
 export function ago(ms: number): string {
   if (!ms) return 'Never run';

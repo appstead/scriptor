@@ -15,7 +15,7 @@
     "url": "https://github.com/appstead/scriptor/issues"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.93.0"
   },
   "categories": [
     "Other"
@@ -152,6 +152,30 @@
         "icon": "$(run-all)"
       },
       {
+        "command": "scriptor.stop",
+        "title": "Stop Script…",
+        "category": "Scriptor",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "scriptor.restart",
+        "title": "Restart Script…",
+        "category": "Scriptor",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "scriptor.stopGroup",
+        "title": "Stop All Scripts of the Group",
+        "category": "Scriptor",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "scriptor.showTerminal",
+        "title": "Show Terminal",
+        "category": "Scriptor",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "scriptor.editScript",
         "title": "Edit Script…",
         "category": "Scriptor",
@@ -218,62 +242,97 @@
       "view/item/context": [
         {
           "command": "scriptor.run",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)(?!.*running)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "scriptor.restart",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing).*running/",
+          "group": "inline@1"
+        },
+        {
+          "command": "scriptor.stop",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing).*running/",
+          "group": "inline@2"
+        },
+        {
+          "command": "scriptor.stopGroup",
+          "when": "view == scriptor.scripts && viewItem == group.running",
           "group": "inline@1"
         },
         {
           "command": "scriptor.runGroup",
-          "when": "view == scriptor.scripts && viewItem == group",
-          "group": "inline@1"
+          "when": "view == scriptor.scripts && viewItem =~ /^group/",
+          "group": "inline@2"
         },
         {
           "command": "scriptor.run",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)(?!.*running)/",
           "group": "1_run@1"
+        },
+        {
+          "command": "scriptor.stop",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing).*running/",
+          "group": "1_run@1"
+        },
+        {
+          "command": "scriptor.restart",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing).*running/",
+          "group": "1_run@2"
+        },
+        {
+          "command": "scriptor.showTerminal",
+          "when": "view == scriptor.scripts && viewItem =~ /open$/",
+          "group": "1_run@3"
         },
         {
           "command": "scriptor.runWithArgs",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
-          "group": "1_run@2"
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)/",
+          "group": "1_run@4"
         },
         {
           "command": "scriptor.runGroup",
-          "when": "view == scriptor.scripts && viewItem == group",
+          "when": "view == scriptor.scripts && viewItem =~ /^group/",
           "group": "1_run@1"
         },
         {
-          "command": "scriptor.addScript",
-          "when": "view == scriptor.scripts && viewItem == group",
+          "command": "scriptor.stopGroup",
+          "when": "view == scriptor.scripts && viewItem == group.running",
           "group": "1_run@2"
         },
         {
+          "command": "scriptor.addScript",
+          "when": "view == scriptor.scripts && viewItem =~ /^group/",
+          "group": "1_run@3"
+        },
+        {
           "command": "scriptor.editScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
           "group": "2_edit@1"
         },
         {
           "command": "scriptor.openFile",
-          "when": "view == scriptor.scripts && viewItem == script",
+          "when": "view == scriptor.scripts && viewItem =~ /^script/",
           "group": "2_edit@2"
         },
         {
           "command": "scriptor.reveal",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)/",
           "group": "2_edit@3"
         },
         {
           "command": "scriptor.editGroup",
-          "when": "view == scriptor.scripts && viewItem == group",
+          "when": "view == scriptor.scripts && viewItem =~ /^group/",
           "group": "2_edit@1"
         },
         {
           "command": "scriptor.removeScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)$/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
           "group": "9_danger@1"
         },
         {
           "command": "scriptor.removeGroup",
-          "when": "view == scriptor.scripts && viewItem == group",
+          "when": "view == scriptor.scripts && viewItem =~ /^group/",
           "group": "9_danger@1"
         }
       ],
@@ -308,6 +367,14 @@
         },
         {
           "command": "scriptor.removeGroup",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.stopGroup",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.showTerminal",
           "when": "false"
         }
       ],
@@ -347,7 +414,7 @@
     "@semantic-release/changelog": "^7.0.0",
     "@semantic-release/git": "^11.0.1",
     "@types/node": "^22.20.5",
-    "@types/vscode": "~1.85.0",
+    "@types/vscode": "~1.93.0",
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "eslint": "^9.39.5",
     "husky": "^9.1.7",

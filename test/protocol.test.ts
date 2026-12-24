@@ -33,3 +33,10 @@ test('parseClientMessage only takes a known hue for a group', () => {
   assert.deepEqual(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } }), { type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } });
   assert.equal(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'red' } }), null);
 });
+
+test('parseClientMessage takes what is done to a run', () => {
+  for (const type of ['stop', 'stopGroup', 'restart', 'showTerminal']) {
+    assert.deepEqual(parseClientMessage({ type, id: 'x' }), { type, id: 'x' });
+    assert.equal(parseClientMessage({ type }), null);
+  }
+});

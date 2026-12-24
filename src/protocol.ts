@@ -1,4 +1,5 @@
 import { HUES } from './core/types';
+import type { RunState } from './core/runs';
 import type { GroupDraft, Hue, ScriptDraft, ScriptType } from './core/types';
 
 export interface GroupView {
@@ -27,6 +28,16 @@ export interface ScriptView {
   line: string;
 }
 
+/** The last run of a script in this window. */
+export interface RunView {
+  id: string;
+  /** What it was run with. */
+  args: string;
+  state: RunState;
+  /** Its terminal is still there to be shown. */
+  open: boolean;
+}
+
 /** What Scriptor knows about a file extension. */
 export interface KindView {
   label: string;
@@ -43,6 +54,10 @@ export type ClientMessage =
   | { type: 'runChoice'; id: string; name: string; value: string }
   | { type: 'forgetArgs'; id: string; args: string }
   | { type: 'runGroup'; id: string }
+  | { type: 'stop'; id: string }
+  | { type: 'stopGroup'; id: string }
+  | { type: 'restart'; id: string }
+  | { type: 'showTerminal'; id: string }
   /** `from` is what the field holds: where the picker opens. */
   | { type: 'pick'; target: 'file' | 'folder'; from: string }
   | { type: 'saveScript'; draft: ScriptDraft }
@@ -54,6 +69,8 @@ export type ClientMessage =
 
 export type HostMessage =
   | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView> }
+  /** Apart from `state`: a run changes often, and the library does not have to be read and checked for it. */
+  | { type: 'runs'; runs: RunView[] }
   | { type: 'picked'; target: 'file' | 'folder'; path: string }
   | { type: 'addScript'; groupId: string | null }
   | { type: 'addGroup' }
@@ -114,6 +131,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return id === null || args === null ? null : { type: 'forgetArgs', id, args };
     }
     case 'runGroup':
+    case 'stop':
+    case 'stopGroup':
+    case 'restart':
+    case 'showTerminal':
     case 'removeScript':
     case 'removeGroup':
     case 'openFile':

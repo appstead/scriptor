@@ -2,8 +2,12 @@
 import { findPlaceholders, showPlaceholders } from '../src/core/placeholders.js';
 import type { InputRequest } from '../src/core/placeholders.js';
 import type { Hue } from '../src/core/types.js';
-import type { GroupView, ScriptView } from '../src/protocol.js';
-import { ago, basename, button, esc, icon, iconButton } from './html.js';
+import type { GroupView, RunView, ScriptView } from '../src/protocol.js';
+import { ago, basename, button, esc, icon, iconButton, lasted } from './html.js';
+import type { IconName } from './html.js';
+
+/** A key that is held down. */
+export const isLive = (run: RunView | undefined): boolean => run?.state.kind === 'starting' || run?.state.kind === 'running';
 
 /** The class that gives the colour of a group; grey without one. */
 export const hueClass = (hue: Hue | null | undefined): string => `h-${hue ?? 'none'}`;
@@ -27,9 +31,46 @@ function tooltip(s: ScriptView): string {
 export const faceHtml = (opts: { name: string; command: string; note: string }): string =>
   `<h3>${esc(opts.name)}</h3><code>${esc(opts.command)}</code><p>${opts.note}</p>`;
 
-function keyHtml(s: ScriptView): string {
+/** How the last run went, and when. */
+function noteOf(s: ScriptView, run: RunView | undefined): string {
+  if (run?.state.kind !== 'ended') return esc(ago(s.lastRunAt));
+  const { outcome, code, at } = run.state;
+  const when = esc(ago(at));
+  const then = when.charAt(0).toLowerCase() + when.slice(1);
+  switch (outcome) {
+    case 'ok':
+      return `<span class="good">${icon('check')}${when}</span>`;
+    case 'failed':
+      return `<span class="bad">${icon('cross')}Exit ${code}, ${then}</span>`;
+    case 'stopped':
+      return `Stopped, ${then}`;
+    case 'unknown':
+      return when;
+    default: {
+      const unreachable: never = outcome;
+      return unreachable;
+    }
+  }
+}
+
+/** A script that runs: its key stays down, and a press on it shows the terminal. */
+function liveKeyHtml(s: ScriptView, run: RunView): string {
   const id = esc(s.id);
-  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : esc(ago(s.lastRunAt)) });
+  const { state } = run;
+  const running = state.kind === 'running';
+  const time = !running ? 'Starting' : state.stopping ? 'Stopping' : `<span data-since="${state.since}">${lasted(state.since)}</span>`;
+  const face = faceHtml({ name: s.name, command: commandOf({ ...s, args: run.args }), note: `<i class="lamp"></i>${time}` });
+  return `<article class="key live${choiceOf(s) ? ' wide' : ''}" data-key="${id}"><div class="cap">
+  <button class="press" data-action="show-terminal" data-id="${id}" title="${esc(tooltip(s))}\nRunning. Press to see its terminal" aria-label="${esc(s.name)} is running, show its terminal"></button>
+  <div class="face">${face}</div>
+  <div class="tools">${iconButton('menu', s.id, 'more', 'More')}<button class="small-btn stop" data-action="stop" data-id="${id}" title="Press Ctrl+C in its terminal" aria-label="Stop ${esc(s.name)}">${icon('stop')}Stop</button></div>
+</div></article>`;
+}
+
+function keyHtml(s: ScriptView, run: RunView | undefined): string {
+  if (run && isLive(run)) return liveKeyHtml(s, run);
+  const id = esc(s.id);
+  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : noteOf(s, run) });
   const more = iconButton('menu', s.id, 'more', 'More');
   if (s.missing) {
     return `<article class="key missing" data-key="${id}"><div class="cap">
@@ -54,20 +95,25 @@ interface SectionOptions {
   title: string;
   group: GroupView | null;
   scripts: readonly ScriptView[];
+  runs: ReadonlyMap<string, RunView>;
   open: boolean;
 }
 
-function sectionHtml({ title, group, scripts, open }: SectionOptions): string {
+function sectionHtml({ title, group, scripts, runs, open }: SectionOptions): string {
   const swatch = `<span class="swatch"></span>`;
   const heading = `${esc(title)}<span class="count">${scripts.length}</span>`;
+  const quiet = (action: string, name: IconName, label: string, title: string): string =>
+    `<button class="quiet" data-action="${action}" data-id="${esc(group?.id ?? '')}" title="${title}" aria-label="${label}">${icon(name)}<span class="label">${label}</span></button>`;
+  const live = scripts.filter((s) => isLive(runs.get(s.id))).length;
   const names = open ? '' : `<span class="names">${esc(scripts.map((s) => s.name).join(', '))}</span>`;
   const head = group
     ? `<h2><button class="fold" data-action="fold" data-id="${esc(group.id)}" aria-expanded="${open}">${swatch}${icon('chevron')}${heading}</button></h2>${names}
     <div class="group-tools">${iconButton('edit-group', group.id, 'pencil', 'Edit the group')}${iconButton('add-script', group.id, 'plus', 'Add a script to this group')}</div>
-    ${scripts.length ? `<button class="quiet" data-action="run-group" data-id="${esc(group.id)}" title="Run every script of the group, each in its own terminal">${icon('play')}Run all</button>` : ''}`
+    ${live ? quiet('stop-group', 'stop', `Stop ${live} running`, 'Stop every script of the group that is running') : ''}
+    ${live < scripts.length ? quiet('run-group', 'play', live ? 'Run the rest' : 'Run all', `Run every script of the group${live ? ' that is not running' : ''}, each in its own terminal`) : ''}`
     : `<h2>${swatch}${heading}</h2>`;
   const body = scripts.length
-    ? `<div class="keys">${scripts.map(keyHtml).join('')}</div>`
+    ? `<div class="keys">${scripts.map((s) => keyHtml(s, runs.get(s.id))).join('')}</div>`
     : `<button class="blank" data-action="add-script" data-id="${esc(group?.id ?? '')}">${icon('plus')}Add the first script</button>`;
   return `<section class="group ${hueClass(group?.hue)}${open ? '' : ' folded'}"><header>${head}</header>${open ? body : ''}</section>`;
 }
@@ -75,14 +121,16 @@ function sectionHtml({ title, group, scripts, open }: SectionOptions): string {
 export interface BoardOptions {
   groups: readonly GroupView[];
   scripts: readonly ScriptView[];
+  /** By the id of the script. */
+  runs: ReadonlyMap<string, RunView>;
   collapsed: ReadonlySet<string>;
 }
 
-export function boardHtml({ groups, scripts, collapsed }: BoardOptions): string {
+export function boardHtml({ groups, scripts, runs, collapsed }: BoardOptions): string {
   const loose = scripts.filter((s) => !s.groupId);
   return [
-    ...groups.map((group) => sectionHtml({ title: group.name, group, scripts: scripts.filter((s) => s.groupId === group.id), open: !collapsed.has(group.id) })),
-    loose.length ? sectionHtml({ title: groups.length ? 'No group' : 'Scripts', group: null, scripts: loose, open: true }) : '',
+    ...groups.map((group) => sectionHtml({ title: group.name, group, scripts: scripts.filter((s) => s.groupId === group.id), runs, open: !collapsed.has(group.id) })),
+    loose.length ? sectionHtml({ title: groups.length ? 'No group' : 'Scripts', group: null, scripts: loose, runs, open: true }) : '',
     `<button class="quiet new-group" data-action="add-group">${icon('plus')}New group</button>`,
   ].join('');
 }
@@ -98,11 +146,16 @@ export const emptyHtml = (): string => `<div class="empty">
   </div>
 </div>`;
 
-export function menuHtml(s: ScriptView): string {
-  const item = (action: string, name: Parameters<typeof icon>[0], label: string, note = ''): string =>
+export function menuHtml(s: ScriptView, run: RunView | undefined): string {
+  const item = (action: string, name: IconName, label: string, note = ''): string =>
     `<button role="menuitem" tabindex="-1" data-action="${action}" data-id="${esc(s.id)}">${icon(name)}<span>${label}${note ? `<small>${note}</small>` : ''}</span></button>`;
+  const live = isLive(run);
   return [
-    s.missing ? '' : item('run-with-args', 'args', 'Run with arguments'),
+    run?.open ? item('show-terminal', 'terminal', 'Show terminal') : '',
+    live ? item('restart', 'restart', 'Restart') : '',
+    live ? item('stop', 'stop', 'Stop') : '',
+    run?.open ? '<hr>' : '',
+    s.missing ? '' : item('run-with-args', 'args', 'Run with arguments', live ? 'One more, in a new terminal' : ''),
     item('edit-script', 'pencil', 'Edit'),
     !s.missing && s.type === 'file' ? item('open-file', 'file', 'Open file') : '',
     s.missing ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),

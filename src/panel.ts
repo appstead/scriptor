@@ -119,6 +119,7 @@ export class DashboardPanel {
       args: s.args,
       recentArgs: s.recentArgs,
       cwd: s.cwd,
+      confirm: s.confirm,
       lastRunAt: s.lastRunAt,
       missing: missing[i] ?? null,
       line: this.actions.lineHead(s),

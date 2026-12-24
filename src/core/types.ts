@@ -28,6 +28,8 @@ export interface Script {
   recentArgs: string[];
   /** Terminal folder. Empty: the folder of the script. Required for a command. */
   cwd: string;
+  /** Asks before every run, and shows the line. */
+  confirm: boolean;
   /** Unix ms of the last run from Scriptor, 0 if never. */
   lastRunAt: number;
 }
@@ -55,6 +57,7 @@ export interface ScriptDraft {
   interpreter: string;
   args: string;
   cwd: string;
+  confirm: boolean;
 }
 
 /** A script that can be added, and where it was found. */

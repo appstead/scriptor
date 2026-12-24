@@ -22,18 +22,19 @@ test('parseClientMessage rejects what is not a known message', () => {
 });
 
 test('parseClientMessage narrows a script draft and drops a malformed one', () => {
-  const draft = { id: null, type: 'file', name: '', path: '/a/b.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '' };
+  const draft = { id: null, type: 'file', name: '', path: '/a/b.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', confirm: true };
   assert.deepEqual(parseClientMessage({ type: 'saveScript', draft }), { type: 'saveScript', draft });
   assert.equal(parseClientMessage({ type: 'saveScript', draft: { ...draft, path: 5 } }), null);
   assert.equal(parseClientMessage({ type: 'saveScript', draft: { ...draft, id: 7 } }), null);
   assert.equal(parseClientMessage({ type: 'saveScript' }), null);
   assert.equal(parseClientMessage({ type: 'saveScript', draft: { ...draft, type: 'url' } }), null);
+  assert.equal(parseClientMessage({ type: 'saveScript', draft: { ...draft, confirm: 'yes' } }), null);
   const { command: _, ...noCommand } = draft;
   assert.equal(parseClientMessage({ type: 'saveScript', draft: noCommand }), null);
 });
 
 test('parseClientMessage takes the usable ones of what was found', () => {
-  const draft = { id: null, type: 'command', name: 'dev', path: '', command: 'npm run dev', description: 'vite', groupId: null, interpreter: '', args: '', cwd: '/app' };
+  const draft = { id: null, type: 'command', name: 'dev', path: '', command: 'npm run dev', description: 'vite', groupId: null, interpreter: '', args: '', cwd: '/app', confirm: false };
   assert.deepEqual(parseClientMessage({ type: 'addFound', drafts: [draft, { ...draft, cwd: 1 }, null] }), { type: 'addFound', drafts: [draft] });
   for (const drafts of [undefined, [], 'x', [null]]) assert.equal(parseClientMessage({ type: 'addFound', drafts }), null);
   assert.deepEqual(parseClientMessage({ type: 'look' }), { type: 'look' });

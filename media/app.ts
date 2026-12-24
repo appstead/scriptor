@@ -258,6 +258,7 @@ function syncScript(script: Modal & { kind: 'script' }): void {
     interpreter: value('f-interpreter'),
     args: value('f-args'),
     cwd: value('f-cwd'),
+    confirm: el<HTMLInputElement>('f-confirm').checked,
   };
   script.form = form;
   const isFile = form.type === 'file';
@@ -295,9 +296,9 @@ function trapTab(e: KeyboardEvent): void {
 
 function save(): void {
   if (modal?.kind === 'script') {
-    const { target, type, name, description, groupId, interpreter, args, cwd } = modal.form;
+    const { target, type, name, description, groupId, interpreter, args, cwd, confirm } = modal.form;
     const what = type === 'file' ? { path: target, command: '' } : { path: '', command: target };
-    post({ type: 'saveScript', draft: { id: modal.id, type, ...what, name, description, groupId, interpreter, args, cwd } });
+    post({ type: 'saveScript', draft: { id: modal.id, type, ...what, name, description, groupId, interpreter, args, cwd, confirm } });
   } else if (modal) {
     post({ type: 'saveGroup', draft: { id: modal.id, name: value('f-name'), hue: HUES.find((h) => h === checked('hue')) ?? 'violet' } });
   }

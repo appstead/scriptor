@@ -226,6 +226,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .face { flex: 1; min-width: 0; }
 .press ~ .face { pointer-events: none; }
 .title { display: flex; align-items: center; }
+/* The shield of a script that asks first. */
+.title > .i { width: 15px; height: 15px; margin-left: 6px; color: var(--muted); }
+.live .title > .i { color: inherit; }
 /* Next to the name, over the button the whole key is. It shows itself when it is lit or needed. */
 .star { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; border-radius: 7px; color: var(--muted); opacity: 0; pointer-events: auto; transition: opacity 0.12s; }
 .star[aria-pressed="true"], .live .star { color: inherit; }
@@ -387,6 +390,13 @@ button.chip { gap: 5px; padding-left: 9px; color: var(--muted); }
 #group-preview .cap span { width: 46%; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 24%, var(--bg)); }
 #group-preview .cap span + span { width: 72%; height: 7px; background: color-mix(in srgb, var(--fg) 15%, var(--bg)); }
 
+.check { position: relative; display: flex; align-items: flex-start; gap: 10px; width: fit-content; font-weight: 500; cursor: pointer; }
+.check input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.check small { display: block; margin-top: 1px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.check .tick { margin-top: 0; background: var(--mini); }
+.check input:checked + .tick { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.check input:not(:checked) + .tick .i { visibility: hidden; }
+.check input:focus-visible + .tick { outline: 2px solid var(--ring); outline-offset: 2px; }
 details { display: flex; flex-direction: column; }
 summary { display: flex; align-items: center; gap: 6px; width: fit-content; border-radius: 6px; color: var(--muted); list-style: none; cursor: pointer; user-select: none; }
 summary::-webkit-details-marker { display: none; }

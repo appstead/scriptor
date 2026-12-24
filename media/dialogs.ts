@@ -19,11 +19,12 @@ export interface ScriptForm {
   interpreter: string;
   args: string;
   cwd: string;
+  confirm: boolean;
 }
 
 export function formOf(script: ScriptView): ScriptForm {
-  const { type, name, description, groupId, interpreter, args, cwd } = script;
-  return { target: type === 'file' ? script.path : script.command, type, auto: false, name, description, groupId, interpreter, args, cwd };
+  const { type, name, description, groupId, interpreter, args, cwd, confirm } = script;
+  return { target: type === 'file' ? script.path : script.command, type, auto: false, name, description, groupId, interpreter, args, cwd, confirm };
 }
 
 export const newForm = (fields: Partial<ScriptForm>): ScriptForm => ({
@@ -36,6 +37,7 @@ export const newForm = (fields: Partial<ScriptForm>): ScriptForm => ({
   interpreter: '',
   args: '',
   cwd: '',
+  confirm: false,
   ...fields,
 });
 
@@ -62,6 +64,7 @@ export function previewKeyHtml(form: ScriptForm, groups: readonly GroupView[], e
     name: form.name.trim() || defaultName(form) || 'Name',
     command: command || 'What it runs',
     note: editing ? 'Your script' : 'Your new script',
+    confirm: form.confirm,
   })}</div></div></div>`;
 }
 
@@ -104,6 +107,7 @@ export function scriptDialogHtml(form: ScriptForm, groups: readonly GroupView[],
   </div>
   <fieldset class="field"><legend>Group</legend><div class="chips">${[{ id: '', name: 'No group', hue: null }, ...groups].map((g) => chip(g, g.id === (form.groupId ?? ''))).join('')}
     <button class="chip" data-action="new-group-here">${icon('plus')}New group</button></div></fieldset>
+  <label class="check"><input id="f-confirm" type="checkbox"${form.confirm ? ' checked' : ''}><span class="tick">${icon('check')}</span><span>Ask before running<small>Shows the whole line first. For what deletes data or goes to production.</small></span></label>
   <details${more ? ' open' : ''}>
     <summary>${icon('chevron')}<span id="more-label"></span></summary>
     <div id="interpreter">${field({ id: 'f-interpreter', label: 'Interpreter', value: form.interpreter, note: 'optional', mono: true, placeholder: 'By the file extension' })}</div>

@@ -25,12 +25,12 @@ function choiceOf(s: ScriptView): InputRequest | null {
 
 function tooltip(s: ScriptView): string {
   const where = s.type === 'file' ? s.path : s.cwd;
-  return [s.name, s.description, where, s.args && `Arguments: ${s.args}`, s.missing && `Not on disk: ${s.missing}`].filter(Boolean).join('\n');
+  return [s.name, s.description, where, s.args && `Arguments: ${s.args}`, s.confirm && 'Asks before it runs', s.missing && `Not on disk: ${s.missing}`].filter(Boolean).join('\n');
 }
 
-/** The look of a key; `star` is the button next to the name, when it has one. */
-export const faceHtml = (opts: { name: string; command: string; note: string; star?: string }): string =>
-  `<div class="title"><h3>${esc(opts.name)}</h3>${opts.star ?? ''}</div><code>${esc(opts.command)}</code><p>${opts.note}</p>`;
+/** The look of a key; the shield says that it asks first, and `star` is the button next to the name, when it has one. */
+export const faceHtml = (opts: { name: string; command: string; note: string; confirm: boolean; star?: string }): string =>
+  `<div class="title"><h3>${esc(opts.name)}</h3>${opts.confirm ? icon('shield') : ''}${opts.star ?? ''}</div><code>${esc(opts.command)}</code><p>${opts.note}</p>`;
 
 /** How the last run went, and when. */
 function noteOf(s: ScriptView, run: RunView | undefined): string {
@@ -75,7 +75,7 @@ function liveKeyHtml({ script: s, run, digit, hue }: KeyOptions & { run: RunView
   const { state } = run;
   const running = state.kind === 'running';
   const time = !running ? 'Starting' : state.stopping ? 'Stopping' : `<span data-since="${state.since}">${lasted(state.since)}</span>`;
-  const face = faceHtml({ name: s.name, command: commandOf({ ...s, args: run.args }), note: `<i class="lamp"></i>${time}`, star: starHtml(s) });
+  const face = faceHtml({ name: s.name, command: commandOf({ ...s, args: run.args }), note: `<i class="lamp"></i>${time}`, confirm: s.confirm, star: starHtml(s) });
   return `<article class="key live ${hueClass(hue)}${choiceOf(s) ? ' wide' : ''}" data-key="${id}"><div class="cap">
   <button class="press" data-action="show-terminal" data-id="${id}" title="${esc(tooltip(s))}\nRunning. Press to see its terminal" aria-label="${esc(s.name)} is running, show its terminal"${shortcut(digit)}></button>${digitHtml(digit)}
   <div class="face">${face}</div>
@@ -87,7 +87,7 @@ function keyHtml(options: KeyOptions): string {
   const { script: s, run, digit, hue } = options;
   if (run && isLive(run)) return liveKeyHtml({ ...options, run });
   const id = esc(s.id);
-  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : noteOf(s, run), star: starHtml(s) });
+  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : noteOf(s, run), confirm: s.confirm, star: starHtml(s) });
   const more = iconButton('menu', s.id, 'more', 'More');
   if (s.missing) {
     return `<article class="key missing ${hueClass(hue)}" data-key="${id}"><div class="cap">
@@ -102,7 +102,7 @@ function keyHtml(options: KeyOptions): string {
         .join('')}</div></div>`
     : '';
   return `<article class="key ${hueClass(hue)}${choice ? ' wide' : ''}" data-key="${id}"><div class="cap">
-  <button class="press" data-action="run" data-id="${id}" title="${esc(tooltip(s))}" aria-label="Run ${esc(s.name)}"${shortcut(digit)}></button>${digitHtml(digit)}
+  <button class="press" data-action="run" data-id="${id}" title="${esc(tooltip(s))}" aria-label="Run ${esc(s.name)}${s.confirm ? ', asks first' : ''}"${shortcut(digit)}></button>${digitHtml(digit)}
   <div class="face">${face}</div>${values}
   <div class="tools">${iconButton('run-with-args', s.id, 'args', 'Run with arguments')}${more}</div>
 </div></article>`;

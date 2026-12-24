@@ -96,7 +96,7 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
     item.id = `${node.onTop ? 'f' : 's'}:${script.id}`;
     item.description = statusOf(run) ?? (missing ? 'Not found' : scriptKind(script).label);
     const where = script.type === 'file' ? `\`${summaryOf(script)}\`` : `\`${summaryOf(script)}\` in \`${script.cwd}\``;
-    item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
+    item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, script.confirm && 'Asks before it runs', missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
     const hue = this.store.get().groups.find((g) => g.id === script.groupId)?.hue ?? 'none';
     item.iconPath = missing && !live ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : this.icon(live ? 'live' : 'key', hue);
     // The menus of package.json: a script that is missing can be edited or removed, not run or opened; one that runs can

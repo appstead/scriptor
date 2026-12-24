@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, setFavorite, undoRemoval, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
-const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
+const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', confirm: false, ...extra });
 let n = 0;
 const ids = () => `id${++n}`;
 
@@ -65,6 +65,13 @@ test('a favorite stays one when it is edited, and old libraries have none', () =
   assert.deepEqual(saveScript(lib, draft({ id: 'a', path: '/c.sh' })).scripts.map((s) => [s.path, s.favorite]), [['/c.sh', true], ['/b.sh', false]]);
   assert.deepEqual(parseLibrary(JSON.parse(JSON.stringify(lib))), lib);
   assert.equal(setFavorite(lib, 'a' as ScriptId, false).scripts[0]?.favorite, false);
+});
+
+test('a script asks before it runs only when it was told to', () => {
+  const old = parseLibrary({ scripts: [{ id: 'a', path: '/a.sh' }, { id: 'b', path: '/b.sh', confirm: 1 }, { id: 'c', path: '/c.sh', confirm: true }] });
+  assert.deepEqual(old.scripts.map((s) => s.confirm), [false, false, true]);
+  assert.equal(saveScript(old, draft({ id: 'a', confirm: true })).scripts[0]?.confirm, true);
+  assert.equal(saveScript(old, draft({ id: 'c', confirm: false })).scripts[2]?.confirm, false);
 });
 
 test('saveScript names the script after its file when no name is given', () => {

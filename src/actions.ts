@@ -3,6 +3,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
+import { restartQuestion, runQuestion } from './core/confirm';
+import type { Question } from './core/confirm';
 import { offersFrom } from './core/discover';
 import { keybindingOf } from './core/keybinding';
 import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
@@ -29,6 +31,10 @@ interface Run {
 export interface Removal {
   text: string;
   undo: () => Promise<void>;
+}
+
+async function agrees({ message, detail, yes }: Question): Promise<boolean> {
+  return (await vscode.window.showWarningMessage(message, { modal: true, detail }, yes)) === yes;
 }
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
@@ -172,7 +178,8 @@ export class Actions {
 
   /**
    * Types each script into a new terminal, the same as running it by hand, and returns the ones started. Everything is
-   * asked for before the first terminal opens, so a cancelled question starts none.
+   * asked for before the first terminal opens, so a cancelled question starts none. The last question is whether to run
+   * at all, for the scripts that want it: by then their lines are complete.
    */
   private async start(runs: readonly Run[]): Promise<ScriptId[]> {
     const ready: { run: Run; line: string; filled: string }[] = [];
@@ -186,6 +193,8 @@ export class Actions {
       if (!typed) return [];
       ready.push(typed);
     }
+    const question = runQuestion(ready.map(({ run: { script }, line }) => ({ name: script.name, line, folder: workDirOf(script), confirm: script.confirm })));
+    if (question && !(await agrees(question))) return [];
     for (const [i, { run, line, filled }] of ready.entries()) {
       const { script } = run;
       this.runs.start({ id: script.id, name: script.name, cwd: workDirOf(script), line, args: filled, keepFocus: i < ready.length - 1 });
@@ -233,6 +242,9 @@ export class Actions {
 
   /** Stops the script and types the same line again. */
   async restart(id: ScriptId): Promise<void> {
+    const script = this.script(id);
+    const typed = this.runs.typed(id);
+    if (script?.confirm && typed && !(await agrees(restartQuestion({ name: script.name, ...typed })))) return;
     if (await this.runs.restart(id)) await this.store.update((lib) => markRun(lib, [id], Date.now()));
   }
 

@@ -49,6 +49,7 @@ export function parseLibrary(raw: unknown): Library {
       args: text(s['args']),
       recentArgs: recent((Array.isArray(s['recentArgs']) ? s['recentArgs'] : []).map(text).filter(Boolean)),
       cwd,
+      confirm: s['confirm'] === true,
       lastRunAt: typeof s['lastRunAt'] === 'number' && Number.isFinite(s['lastRunAt']) ? s['lastRunAt'] : 0,
     });
   }
@@ -93,6 +94,7 @@ export function saveScript(lib: Library, draft: ScriptDraft, makeId: MakeId = uu
     args: draft.args.trim(),
     recentArgs: existing?.recentArgs ?? [],
     cwd: draft.cwd.trim(),
+    confirm: draft.confirm,
     lastRunAt: existing?.lastRunAt ?? 0,
   };
   return { ...lib, scripts: existing ? lib.scripts.map((s) => (s === existing ? script : s)) : [...lib.scripts, script] };
@@ -110,6 +112,7 @@ export const draftOf = (fields: Partial<ScriptDraft>): ScriptDraft => ({
   interpreter: '',
   args: '',
   cwd: '',
+  confirm: false,
   ...fields,
 });
 

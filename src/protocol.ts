@@ -23,6 +23,8 @@ export interface ScriptView {
   /** What other arguments it was run with, the last first. */
   recentArgs: string[];
   cwd: string;
+  /** Asks before every run. */
+  confirm: boolean;
   lastRunAt: number;
   /** The path the script needs that is not on disk any more, or null. */
   missing: string | null;
@@ -118,9 +120,10 @@ function scriptDraft(raw: unknown): ScriptDraft | null {
   const interpreter = str(raw, 'interpreter');
   const args = str(raw, 'args');
   const cwd = str(raw, 'cwd');
-  if (id === undefined || groupId === undefined || type === null) return null;
+  const confirm = raw['confirm'];
+  if (id === undefined || groupId === undefined || type === null || typeof confirm !== 'boolean') return null;
   if (name === null || path === null || command === null || description === null || interpreter === null || args === null || cwd === null) return null;
-  return { id, groupId, type, name, path, command, description, interpreter, args, cwd };
+  return { id, groupId, type, name, path, command, description, interpreter, args, cwd, confirm };
 }
 
 function groupDraft(raw: unknown): GroupDraft | null {

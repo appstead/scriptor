@@ -81,6 +81,12 @@ export class Runs implements vscode.Disposable {
     return [...new Set(this.runs.map((run) => run.id))].flatMap((id) => this.shown(id) ?? []);
   }
 
+  /** The line of the run that is shown, and the folder it was started in. */
+  typed(id: ScriptId): { line: string; folder: string } | undefined {
+    const run = this.of(id);
+    return run && { line: run.line, folder: run.cwd };
+  }
+
   isLive(id: ScriptId): boolean {
     return isLive(this.of(id)?.state);
   }

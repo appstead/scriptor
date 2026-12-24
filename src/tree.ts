@@ -7,19 +7,6 @@ import type { Store } from './store';
 
 export type TreeNode = { kind: 'group'; group: Group; count: number } | { kind: 'script'; script: Script };
 
-const COLOR: Readonly<Record<Hue, string>> = {
-  violet: 'charts.purple',
-  blue: 'charts.blue',
-  cyan: 'terminal.ansiCyan',
-  green: 'charts.green',
-  amber: 'charts.yellow',
-  orange: 'charts.orange',
-  rose: 'charts.red',
-  pink: 'terminal.ansiMagenta',
-};
-
-const tint = (hue: Hue): vscode.ThemeColor => new vscode.ThemeColor(COLOR[hue]);
-
 /** The Scripts view: groups first, then the scripts that have none. */
 export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
   /** The scripts that cannot run, with the path each one lacks, as of the last `checkDisk`. */
@@ -29,7 +16,11 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
   readonly onDidChangeTreeData = this.changed.event;
   private readonly subscription: vscode.Disposable;
 
-  constructor(private readonly store: Store) {
+  constructor(
+    private readonly store: Store,
+    /** The folder of the icons. */
+    private readonly icons: vscode.Uri
+  ) {
     this.subscription = store.onDidChange(() => this.changed.fire());
   }
 
@@ -65,22 +56,26 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
       const item = new vscode.TreeItem(node.group.name, vscode.TreeItemCollapsibleState.Expanded);
       item.id = `g:${node.group.id}`;
       item.description = String(node.count);
-      item.iconPath = new vscode.ThemeIcon('folder', tint(node.group.hue));
+      item.iconPath = this.icon('group', node.group.hue);
       item.contextValue = 'group';
       return item;
     }
     const { script } = node;
-    const kind = scriptKind(script);
     const missing = this.missing.get(script.id);
     const item = new vscode.TreeItem(script.name, vscode.TreeItemCollapsibleState.None);
     item.id = `s:${script.id}`;
-    item.description = missing ? 'Not found' : kind.label;
+    item.description = missing ? 'Not found' : scriptKind(script).label;
     const where = script.type === 'file' ? `\`${summaryOf(script)}\`` : `\`${summaryOf(script)}\` in \`${script.cwd}\``;
     item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
-    item.iconPath = missing ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : new vscode.ThemeIcon(script.type === 'file' ? 'play-circle' : 'terminal', tint(kind.hue));
+    item.iconPath = missing ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : this.icon('key', this.store.get().groups.find((g) => g.id === script.groupId)?.hue ?? 'none');
     // The menus of package.json: a script that is missing can be edited or removed, not run or opened.
     item.contextValue = missing ? 'missing' : script.type === 'file' ? 'script' : 'command';
     return item;
+  }
+
+  /** The same shapes and colours as on the dashboard. */
+  private icon(shape: 'group' | 'key', hue: Hue | 'none'): vscode.Uri {
+    return vscode.Uri.joinPath(this.icons, `${shape}-${hue}.svg`);
   }
 
   dispose(): void {

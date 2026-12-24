@@ -24,7 +24,7 @@ const filesOf = (clicked: unknown, selected: unknown): string[] =>
 export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
   const actions = new Actions(store);
-  const tree = new ScriptTree(store);
+  const tree = new ScriptTree(store, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
   const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true });
   const checkDisk = (): void => {
     if (view.visible) void tree.checkDisk();

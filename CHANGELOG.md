@@ -1,3 +1,9 @@
+## [0.3.1](https://github.com/appstead/scriptor/compare/scriptor-v0.3.0...scriptor-v0.3.1) (2026-12-24)
+
+### Bug Fixes
+
+* **dashboard:** keep the buttons of a key off its command ([bb12743](https://github.com/appstead/scriptor/commit/bb1274304fcf207bd8cbbefeb166be8ae3bd8472))
+
 ## [0.3.0](https://github.com/appstead/scriptor/compare/scriptor-v0.2.0...scriptor-v0.3.0) (2026-12-24)
 
 ### Features

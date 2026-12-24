@@ -31,7 +31,8 @@ export type ClientMessage =
   | { type: 'ready' }
   | { type: 'run'; id: string }
   | { type: 'runGroup'; id: string }
-  | { type: 'pick'; target: 'file' | 'folder' }
+  /** `from` is what the field holds: where the picker opens. */
+  | { type: 'pick'; target: 'file' | 'folder'; from: string }
   | { type: 'saveScript'; draft: ScriptDraft }
   | { type: 'saveGroup'; draft: GroupDraft }
   | { type: 'removeScript'; id: string }
@@ -92,8 +93,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'openFile':
     case 'reveal':
       return id === null ? null : { type: raw['type'], id };
-    case 'pick':
-      return raw['target'] === 'file' || raw['target'] === 'folder' ? { type: 'pick', target: raw['target'] } : null;
+    case 'pick': {
+      const from = str(raw, 'from');
+      return from !== null && (raw['target'] === 'file' || raw['target'] === 'folder') ? { type: 'pick', target: raw['target'], from } : null;
+    }
     case 'saveScript': {
       const draft = scriptDraft(raw['draft']);
       return draft && { type: 'saveScript', draft };

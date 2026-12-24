@@ -316,8 +316,8 @@
     reveal: (t) => api.postMessage({ type: 'reveal', id: t.dataset['id'] ?? '' }),
     'remove-script': (t) => api.postMessage({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
     'remove-group': (t) => api.postMessage({ type: 'removeGroup', id: t.dataset['id'] ?? '' }),
-    'browse-file': () => api.postMessage({ type: 'pick', target: 'file' }),
-    'browse-folder': () => api.postMessage({ type: 'pick', target: 'folder' }),
+    'browse-file': () => api.postMessage({ type: 'pick', target: 'file', from: value('f-path') }),
+    'browse-folder': () => api.postMessage({ type: 'pick', target: 'folder', from: value('f-cwd') }),
     'set-type': (t) => {
       const type = t.dataset['id'] === 'command' ? 'command' : 'file';
       if (modal?.kind === 'script' && modal.form.type !== type) openModal({ ...modal, form: { ...readForm(modal.form), type } });

@@ -106,7 +106,7 @@ export class DashboardPanel {
         await this.actions.removeGroup(message.id as GroupId);
         return;
       case 'pick': {
-        const picked = await this.actions.pick(message.target, os.homedir());
+        const picked = await this.actions.pick(message.target, expandHome(message.from, os.homedir()));
         if (picked) this.post({ type: 'picked', target: message.target, path: picked });
         return;
       }

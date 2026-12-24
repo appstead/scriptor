@@ -5,11 +5,11 @@ import { parseClientMessage } from '../src/protocol';
 test('parseClientMessage accepts the known messages', () => {
   assert.deepEqual(parseClientMessage({ type: 'ready' }), { type: 'ready' });
   assert.deepEqual(parseClientMessage({ type: 'run', id: 'a1' }), { type: 'run', id: 'a1' });
-  assert.deepEqual(parseClientMessage({ type: 'pick', target: 'folder' }), { type: 'pick', target: 'folder' });
+  assert.deepEqual(parseClientMessage({ type: 'pick', target: 'folder', from: '' }), { type: 'pick', target: 'folder', from: '' });
 });
 
 test('parseClientMessage rejects what is not a known message', () => {
-  for (const bad of [null, 'run', [], {}, { type: 'run' }, { type: 'run', id: 3 }, { type: 'pick', target: 'disk' }, { type: 'nope' }]) {
+  for (const bad of [null, 'run', [], {}, { type: 'run' }, { type: 'run', id: 3 }, { type: 'pick', target: 'disk', from: '' }, { type: 'pick', target: 'file' }, { type: 'nope' }]) {
     assert.equal(parseClientMessage(bad), null);
   }
 });

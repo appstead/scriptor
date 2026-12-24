@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
+import * as path from 'path';
 import { buildCommand, locationOf, shellKind, workDirOf } from './core/command';
 import { markRun, removeGroup, removeScript } from './core/library';
 import type { Group, GroupId, Script, ScriptId } from './core/types';
-import { missingPath } from './disk';
+import { exists, missingPath } from './disk';
 import type { Store } from './store';
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
@@ -71,14 +72,15 @@ export class Actions {
     return true;
   }
 
-  /** Asks for a file or a folder; undefined when cancelled. */
+  /** Asks for a file or a folder, starting at `from` when it is on disk, else at the project; undefined when cancelled. */
   async pick(target: 'file' | 'folder', from: string): Promise<string | undefined> {
+    const start = path.isAbsolute(from) && (await exists(from)) ? vscode.Uri.file(from) : vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
     const [uri] =
       (await vscode.window.showOpenDialog({
         canSelectFiles: target === 'file',
         canSelectFolders: target === 'folder',
         canSelectMany: false,
-        defaultUri: vscode.Uri.file(from || os.homedir()),
+        defaultUri: start,
         openLabel: target === 'file' ? 'Select script' : 'Select folder',
       })) ?? [];
     return uri?.fsPath;

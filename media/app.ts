@@ -398,6 +398,7 @@ const actions: Record<string, (target: HTMLElement) => void> = {
   restart: (t) => post({ type: 'restart', id: t.dataset['id'] ?? '' }),
   'show-terminal': (t) => post({ type: 'showTerminal', id: t.dataset['id'] ?? '' }),
   'open-file': (t) => post({ type: 'openFile', id: t.dataset['id'] ?? '' }),
+  'copy-keybinding': (t) => post({ type: 'copyKeybinding', id: t.dataset['id'] ?? '' }),
   reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),
   favorite: (t) => {
     const script = scriptOf(t.dataset['id']);

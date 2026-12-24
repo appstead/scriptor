@@ -115,8 +115,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('scriptor.importFolder', (clicked: unknown) => actions.importFolder(clicked instanceof vscode.Uri ? clicked.fsPath : undefined)),
     on('scriptor.addGroup', () => dashboard({ type: 'addGroup' })),
     on('scriptor.run', async (arg) => {
-      const id = scriptIdOf(arg) ?? (await pickScript('Run which script?'));
-      if (id) await actions.run([id]);
+      const given = scriptIdOf(arg);
+      // A key of the user can outlive its script.
+      if (given && !actions.script(given)) return vscode.window.showInformationMessage('The script of this key is not in Scriptor any more.');
+      const id = given ?? (await pickScript('Run which script?'));
+      return id && actions.run([id]);
     }),
     on('scriptor.runLast', async () => {
       if (await actions.runLast()) return;
@@ -163,6 +166,10 @@ export function activate(context: vscode.ExtensionContext): void {
     on('scriptor.reveal', (arg) => {
       const id = scriptIdOf(arg);
       return id && actions.reveal(id);
+    }),
+    on('scriptor.copyKeybinding', async (arg) => {
+      const id = scriptIdOf(arg) ?? (await pickScript('Copy the keybinding of which script?'));
+      if (id) await actions.copyKeybinding(id);
     }),
     on('scriptor.addFavorite', (arg) => {
       const id = scriptIdOf(arg);

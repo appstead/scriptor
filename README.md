@@ -35,8 +35,9 @@ It needs VS Code 1.93 or newer.
 - **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. On the dashboard the button with the sliders opens the same list under the run bar; elsewhere it is in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
 
   ![The arguments of a script in the run bar: the default ones, the last used ones, or none](docs/images/arguments.png)
-- **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, remove.
+- **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, copy its keybinding, remove.
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, open the file, reveal, remove.
+- **Keys of your own**: Scriptor takes none by itself. *Copy Keybinding* of a script copies an entry for `keybindings.json` that runs it: paste it there and fill in `key`, e.g. `ctrl+alt+d`. For the commands, such as *Run Last Script* or *Run Script…*, use *Preferences: Open Keyboard Shortcuts*.
 - **Run Last Script** in the Command Palette runs the last one again, with the same arguments and the same answers to what it asked. It is about this window, and forgets when the window closes; then it offers the list below.
 - **Run Script…** in the Command Palette runs any script from a quick pick: the favorites first, then the last five you ran, then the others.
 

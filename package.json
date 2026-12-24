@@ -216,6 +216,11 @@
         "category": "Scriptor"
       },
       {
+        "command": "scriptor.copyKeybinding",
+        "title": "Copy Keybinding…",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.addFavorite",
         "title": "Add to Favorites",
         "category": "Scriptor",
@@ -384,6 +389,11 @@
           "command": "scriptor.reveal",
           "when": "view == scriptor.scripts && viewItem =~ /^(script|command)/",
           "group": "2_edit@3"
+        },
+        {
+          "command": "scriptor.copyKeybinding",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
+          "group": "2_edit@4"
         },
         {
           "command": "scriptor.editGroup",

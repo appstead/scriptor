@@ -4,6 +4,7 @@ import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
 import { offersFrom } from './core/discover';
+import { keybindingOf } from './core/keybinding';
 import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
 import type { Imports } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
@@ -252,6 +253,15 @@ export class Actions {
   async reveal(id: ScriptId): Promise<void> {
     const script = this.script(id);
     if (script) await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(locationOf(script)));
+  }
+
+  /** Copies an entry that gives the script a key: `keybindings.json` is the user's, so it is not written to. */
+  async copyKeybinding(id: ScriptId): Promise<void> {
+    const script = this.script(id);
+    if (!script) return;
+    await vscode.env.clipboard.writeText(keybindingOf(script));
+    const open = await vscode.window.showInformationMessage(`Keybinding for "${script.name}" copied. Paste it between the brackets of keybindings.json and fill in "key".`, 'Open keybindings.json');
+    if (open) await vscode.commands.executeCommand('workbench.action.openGlobalKeybindingsFile');
   }
 
   async setFavorite(id: ScriptId, favorite: boolean): Promise<void> {

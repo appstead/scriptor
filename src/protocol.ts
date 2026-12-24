@@ -81,6 +81,7 @@ export type ClientMessage =
   /** Brings back the script or the group with this id. */
   | { type: 'undo'; id: string }
   | { type: 'openFile'; id: string }
+  | { type: 'copyKeybinding'; id: string }
   | { type: 'reveal'; id: string };
 
 export type HostMessage =
@@ -166,6 +167,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'removeGroup':
     case 'undo':
     case 'openFile':
+    case 'copyKeybinding':
     case 'reveal':
       return id === null ? null : { type: raw['type'], id };
     case 'pick': {

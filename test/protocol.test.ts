@@ -9,6 +9,7 @@ test('parseClientMessage accepts the known messages', () => {
   assert.deepEqual(parseClientMessage({ type: 'run', id: 'a1', args: null }), { type: 'run', id: 'a1', args: null });
   assert.deepEqual(parseClientMessage({ type: 'run', id: 'a1', args: '--full' }), { type: 'run', id: 'a1', args: '--full' });
   assert.deepEqual(parseClientMessage({ type: 'runChoice', id: 'a1', name: 'env', value: 'dev' }), { type: 'runChoice', id: 'a1', name: 'env', value: 'dev' });
+  assert.deepEqual(parseClientMessage({ type: 'copyKeybinding', id: 'a1' }), { type: 'copyKeybinding', id: 'a1' });
   assert.deepEqual(parseClientMessage({ type: 'favorite', id: 'a1', on: false }), { type: 'favorite', id: 'a1', on: false });
   assert.deepEqual(parseClientMessage({ type: 'forgetArgs', id: 'a1', args: '-x' }), { type: 'forgetArgs', id: 'a1', args: '-x' });
   assert.deepEqual(parseClientMessage({ type: 'pick', target: 'folder', from: '' }), { type: 'pick', target: 'folder', from: '' });

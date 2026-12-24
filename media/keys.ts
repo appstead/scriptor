@@ -191,6 +191,7 @@ export function menuHtml(s: ScriptView, run: RunView | undefined): string {
     item('edit-script', 'pencil', 'Edit'),
     !s.missing && s.type === 'file' ? item('open-file', 'file', 'Open file') : '',
     s.missing ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),
+    item('copy-keybinding', 'keyboard', 'Copy keybinding', 'To run it with a key of your own'),
     '<hr>',
     item('remove-script', 'cross', 'Remove from Scriptor', s.type === 'file' ? 'The file stays on disk' : ''),
   ].join('');

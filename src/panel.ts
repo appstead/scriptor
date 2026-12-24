@@ -163,6 +163,8 @@ export class DashboardPanel {
         return this.actions.showTerminal(message.id as ScriptId);
       case 'openFile':
         return this.actions.openFile(message.id as ScriptId);
+      case 'copyKeybinding':
+        return this.actions.copyKeybinding(message.id as ScriptId);
       case 'reveal':
         return this.actions.reveal(message.id as ScriptId);
       case 'favorite':

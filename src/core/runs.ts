@@ -58,5 +58,11 @@ export function nextState(state: RunState, event: RunEvent): RunState {
 /** Starting or running, as far as the shell tells. */
 export const isLive = (state: RunState | undefined): boolean => state?.kind === 'starting' || state?.kind === 'running';
 
+/**
+ * Whether the terminal of a run can take the next one: the shell said that the run is over, how it ended, and that nothing
+ * else has begun there since.
+ */
+export const isFree = ({ state, busy }: { state: RunState; busy: boolean }): boolean => !busy && state.kind === 'ended' && state.outcome !== 'unknown';
+
 /** The run that stands for a script, of all its runs, oldest first: the last one that is live, or just the last one. */
 export const shownRun = <T extends { state: RunState }>(runs: readonly T[]): T | undefined => runs.filter((run) => isLive(run.state)).at(-1) ?? runs.at(-1);

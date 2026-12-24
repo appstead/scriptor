@@ -109,7 +109,10 @@ export class Actions {
   async runFiles(files: readonly string[]): Promise<void> {
     const drafts = files.map((file) => draftOf({ path: file }));
     const known = drafts.map((draft) => findSame(this.store.get(), draft)).filter((s): s is Script => !!s);
-    const others = addScripts(emptyLibrary(), drafts).scripts.filter((s) => !findSame(this.store.get(), s));
+    // The path stands for the id, so the next run of the same file is known to be of the same script.
+    const others = addScripts(emptyLibrary(), drafts)
+      .scripts.filter((s) => !findSame(this.store.get(), s))
+      .map((s) => ({ ...s, id: s.path as ScriptId }));
     const started = await this.start([...known, ...others].map((script) => ({ script, args: script.args })));
     if (known.some((s) => started.includes(s.id))) await this.store.update((lib) => markRun(lib, started, Date.now()));
   }
@@ -177,7 +180,7 @@ export class Actions {
   }
 
   /**
-   * Types each script into a new terminal, the same as running it by hand, and returns the ones started. Everything is
+   * Types each script into a terminal of its own, the same as running it by hand, and returns the ones started. Everything is
    * asked for before the first terminal opens, so a cancelled question starts none. The last question is whether to run
    * at all, for the scripts that want it: by then their lines are complete.
    */
@@ -195,10 +198,11 @@ export class Actions {
     }
     const question = runQuestion(ready.map(({ run: { script }, line }) => ({ name: script.name, line, folder: workDirOf(script), confirm: script.confirm })));
     if (question && !(await agrees(question))) return [];
+    const reuse = vscode.workspace.getConfiguration('scriptor').get<unknown>('terminal') === 'reuse';
     for (const [i, { run, line, filled }] of ready.entries()) {
       const { script } = run;
       const cwd = workDirOf(script);
-      this.runs.start({ id: script.id, name: script.name, cwd, cdLine: cdLine(cwd, shellKind(vscode.env.shell)), line, args: filled, keepFocus: i < ready.length - 1 });
+      this.runs.start({ id: script.id, name: script.name, cwd, cdLine: cdLine(cwd, shellKind(vscode.env.shell)), line, args: filled, keepFocus: i < ready.length - 1, reuse });
       this.last = run;
     }
     return ready.map(({ run }) => run.script.id);

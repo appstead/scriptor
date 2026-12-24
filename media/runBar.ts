@@ -100,5 +100,5 @@ function previewHtml(row: BarRow | undefined): string {
   const line = [row.script.line, row.args ?? row.script.args].filter(Boolean).join(' ');
   const names = findPlaceholders(line).inputs.map((input) => input.name);
   const asks = [names.length ? `for ${esc(names.join(', '))}` : '', row.script.confirm ? 'whether to run it' : ''].filter(Boolean);
-  return `<div class="preview"><p>${asks.length ? `Asks ${asks.join(' and ')}, then types this into a new terminal` : 'Goes into a new terminal, exactly like this'}</p><code><span>$</span> ${esc(showPlaceholders(line))}</code></div>`;
+  return `<div class="preview"><p>${asks.length ? `Asks ${asks.join(' and ')}, then types this into the terminal` : 'Goes into the terminal, exactly like this'}</p><code><span>$</span> ${esc(showPlaceholders(line))}</code></div>`;
 }

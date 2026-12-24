@@ -66,6 +66,24 @@
     "release:test": "node scripts/release.mjs test"
   },
   "contributes": {
+    "configuration": {
+      "title": "Scriptor",
+      "properties": {
+        "scriptor.terminal": {
+          "type": "string",
+          "enum": [
+            "new",
+            "reuse"
+          ],
+          "enumDescriptions": [
+            "Every run opens a new terminal.",
+            "A run takes the terminal of the last run of the same script when nothing runs in it. Otherwise it opens a new one."
+          ],
+          "default": "new",
+          "markdownDescription": "Where a script runs. Taking a terminal again needs the [shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) of VS Code."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {

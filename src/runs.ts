@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { isLive, nextState, shownRun } from './core/runs';
+import { isFree, isLive, nextState, shownRun } from './core/runs';
 import type { RunEvent, RunState } from './core/runs';
 import type { ScriptId } from './core/types';
 
@@ -27,15 +27,19 @@ export interface StartOptions {
   args: string;
   /** Leaves the focus where it is. */
   keepFocus: boolean;
+  /** Takes the terminal of the last run of this script, when it is free. */
+  reuse: boolean;
 }
 
-interface Run extends Omit<StartOptions, 'keepFocus'> {
+interface Run extends Omit<StartOptions, 'keepFocus' | 'reuse'> {
   /** Null once it is closed. */
   terminal: vscode.Terminal | null;
   state: RunState;
   quiet: NodeJS.Timeout | undefined;
   /** What the shell calls `cwd`: a link in the path may be resolved. Undefined until the line has begun there. */
   home: vscode.Uri | undefined;
+  /** The shell runs something: the script, or what the user has typed there since. */
+  busy: boolean;
   /** When the last line in its terminal has ended, of the script or of the user; 0 before that. */
   endedAt: number;
   /** The `cdLine` that is being run; it is not the script. */
@@ -68,6 +72,7 @@ export class Runs implements vscode.Disposable {
       vscode.window.onDidStartTerminalShellExecution(({ terminal, execution }) => {
         const run = this.runs.find((r) => r.terminal === terminal);
         if (!run || run.returning) return;
+        run.busy = true;
         const same = execution.commandLine.value.trim() === run.line.trim();
         if (same) run.home ??= execution.cwd;
         this.apply(run, { type: 'started', same, at: Date.now() });
@@ -76,6 +81,7 @@ export class Runs implements vscode.Disposable {
         const run = this.runs.find((r) => r.terminal === terminal);
         if (!run) return;
         run.endedAt = Date.now();
+        run.busy = false;
         if (!run.returning) return this.apply(run, { type: 'ended', code: exitCode ?? null, at: Date.now() });
         if (execution !== run.returning) return;
         run.returning = null;
@@ -115,11 +121,21 @@ export class Runs implements vscode.Disposable {
     return isLive(this.of(id)?.state);
   }
 
-  /** Types the line into a new terminal. */
-  start({ keepFocus, ...options }: StartOptions): void {
+  /** Types the line into a new terminal, or into the one that can be used again. */
+  start({ keepFocus, reuse, ...options }: StartOptions): void {
+    const last = reuse ? this.runs.filter((run) => run.id === options.id && run.terminal && isFree(run)).at(-1) : undefined;
     // A new run takes the place of those that are over.
     this.runs = this.runs.filter((run) => run.id !== options.id || isLive(run.state));
-    const run: Run = { ...options, terminal: null, state: { kind: 'starting' }, quiet: undefined, home: undefined, endedAt: 0, returning: null };
+    const run: Run = {
+      ...options,
+      terminal: last?.terminal ?? null,
+      state: { kind: 'starting' },
+      quiet: undefined,
+      home: last?.cwd === options.cwd ? last.home : undefined,
+      busy: false,
+      endedAt: last?.endedAt ?? 0,
+      returning: null,
+    };
     this.runs.push(run);
     void this.type(run, keepFocus);
   }

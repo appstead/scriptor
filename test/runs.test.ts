@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isLive, nextState, shownRun } from '../src/core/runs';
+import { isFree, isLive, nextState, shownRun } from '../src/core/runs';
 import type { RunEvent, RunState } from '../src/core/runs';
 
 const after = (...events: RunEvent[]): RunState => events.reduce(nextState, { kind: 'starting' });
@@ -48,4 +48,11 @@ test('shownRun prefers the last run that is live', () => {
   assert.equal(shownRun([run('a', live), run('b', live), run('c', over)])?.id, 'b');
   assert.equal(shownRun([run('a', over), run('b', over)])?.id, 'b');
   assert.equal(shownRun([]), undefined);
+});
+
+test('only the terminal of a run that is surely over can be used again', () => {
+  const free = (state: RunState, busy = false) => isFree({ state, busy });
+  for (const over of [after(started, ended(0)), after(started, ended(1)), after(started, ended(130))]) assert.equal(free(over), true);
+  assert.equal(free(after(started, ended(0)), true), false);
+  for (const other of [after(), after(started), after({ type: 'silent' }), after(started, ended(null))]) assert.equal(free(other), false);
 });

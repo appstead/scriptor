@@ -118,7 +118,8 @@ button { cursor: pointer; }
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent); }
-.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); }
+/* The box draws the border and the ring; :focus is named to win over the plain text fields below. */
+.search input[type='text'], .search input[type='text']:focus { flex: 1; min-width: 0; height: auto; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; color: var(--fg); }
 .search input::placeholder { color: var(--muted); }
 
 /* ---------- buttons ---------- */

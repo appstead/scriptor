@@ -3,10 +3,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
-import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, rememberArgs, removeGroup, removeScript } from './core/library';
+import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, rememberArgs, removeGroup, removeScript, undoRemoval } from './core/library';
 import type { Imports } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
-import type { Group, GroupId, Script, ScriptId } from './core/types';
+import type { Group, GroupId, Library, Script, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
 import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
@@ -19,6 +19,12 @@ interface Run {
   args: string;
   /** Values already chosen for what the line asks for. */
   answers?: ReadonlyMap<string, string>;
+}
+
+/** What was removed, for people to read, and the way back: nothing is asked before a removal. */
+export interface Removal {
+  text: string;
+  undo: () => Promise<void>;
 }
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
@@ -212,25 +218,23 @@ export class Actions {
     if (script) await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(locationOf(script)));
   }
 
-  /** Asks first; true when the script was removed. The file itself is never touched. */
-  async removeScript(id: ScriptId): Promise<boolean> {
+  /** The file itself is never touched. */
+  async removeScript(id: ScriptId): Promise<Removal | undefined> {
     const script = this.script(id);
-    if (!script) return false;
-    const yes = await vscode.window.showWarningMessage(`Remove "${script.name}" from Scriptor?`, { modal: true, detail: script.type === 'file' ? 'The file stays where it is.' : 'Nothing on disk is touched.' }, 'Remove');
-    if (yes !== 'Remove') return false;
-    await this.store.update((lib) => removeScript(lib, id));
-    return true;
+    return script && this.remove(`"${script.name}" removed from Scriptor`, (lib) => removeScript(lib, id));
   }
 
-  async removeGroup(id: GroupId): Promise<boolean> {
+  async removeGroup(id: GroupId): Promise<Removal | undefined> {
     const group = this.group(id);
-    if (!group) return false;
-    const count = this.store.get().scripts.filter((s) => s.groupId === id).length;
-    const detail = count ? `Its ${count} script${count === 1 ? '' : 's'} stay in Scriptor, without a group.` : undefined;
-    const yes = await vscode.window.showWarningMessage(`Remove the group "${group.name}"?`, { modal: true, ...(detail ? { detail } : {}) }, 'Remove');
-    if (yes !== 'Remove') return false;
-    await this.store.update((lib) => removeGroup(lib, id));
-    return true;
+    if (!group) return undefined;
+    const left = this.idsOf(id).length;
+    return this.remove(`Group "${group.name}" removed${left ? ', its scripts stay' : ''}`, (lib) => removeGroup(lib, id));
+  }
+
+  private async remove(text: string, change: (library: Library) => Library): Promise<Removal> {
+    const before = this.store.get();
+    await this.store.update(change);
+    return { text, undo: () => this.store.update((lib) => undoRemoval(lib, { before, after: change(before) })) };
   }
 
   /** Asks for a file or a folder, starting at `from` when it is on disk, else at the project; undefined when cancelled. */

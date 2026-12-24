@@ -279,13 +279,19 @@ function groupSaved(id: string, group: Modal & { kind: 'group' }): void {
 
 // ---------- toasts ----------
 
-function toast(kind: 'ok' | 'error', text: string): void {
+/** With `undo`, the id of what was removed, it can be brought back from here. */
+function toast(kind: 'ok' | 'error', text: string, undo?: string): void {
   const node = document.createElement('div');
   node.className = `toast ${kind}`;
   node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-  node.innerHTML = `${icon(kind === 'error' ? 'alert' : 'check')}<span>${esc(text)}</span>`;
+  node.innerHTML = `${icon(kind === 'error' ? 'alert' : 'check')}<span>${esc(text)}</span>${undo === undefined ? '' : `<button class="undo" data-action="undo" data-id="${esc(undo)}">Undo</button>`}`;
   el('toasts').appendChild(node);
-  setTimeout(() => node.remove(), 4200);
+  const close = (): void => {
+    // Not from under the pointer that is on its way to Undo.
+    if (undo !== undefined && node.matches(':hover, :focus-within')) setTimeout(close, 1000);
+    else node.remove();
+  };
+  setTimeout(close, undo === undefined ? 4200 : 8000);
 }
 
 // ---------- events ----------
@@ -333,6 +339,10 @@ const actions: Record<string, (target: HTMLElement) => void> = {
   reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),
   'remove-script': (t) => post({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
   'remove-group': (t) => post({ type: 'removeGroup', id: t.dataset['id'] ?? '' }),
+  undo: (t) => {
+    post({ type: 'undo', id: t.dataset['id'] ?? '' });
+    t.closest('.toast')?.remove();
+  },
   'browse-file': () => post({ type: 'pick', target: 'file', from: value('f-target') }),
   'browse-folder': () => post({ type: 'pick', target: 'folder', from: value('f-cwd') }),
   'switch-type': () => {
@@ -432,6 +442,8 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       return groups.some((g) => g.id === m.id) ? openModal({ kind: 'group', id: m.id, back: null }) : undefined;
     case 'saved':
       return modal?.kind === 'group' && m.groupId !== null ? groupSaved(m.groupId, modal) : closeModal();
+    case 'removed':
+      return toast('ok', m.text, m.id);
     case 'toast':
       return toast(m.kind, m.text);
     default: {

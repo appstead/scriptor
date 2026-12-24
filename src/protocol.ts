@@ -64,6 +64,8 @@ export type ClientMessage =
   | { type: 'saveGroup'; draft: GroupDraft }
   | { type: 'removeScript'; id: string }
   | { type: 'removeGroup'; id: string }
+  /** Brings back the script or the group with this id. */
+  | { type: 'undo'; id: string }
   | { type: 'openFile'; id: string }
   | { type: 'reveal'; id: string };
 
@@ -78,6 +80,8 @@ export type HostMessage =
   | { type: 'editGroup'; id: string }
   /** `groupId` is the group that was saved; null after a script. */
   | { type: 'saved'; groupId: string | null }
+  /** `id` is for `undo`. */
+  | { type: 'removed'; id: string; text: string }
   | { type: 'toast'; kind: 'ok' | 'error'; text: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -137,6 +141,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'showTerminal':
     case 'removeScript':
     case 'removeGroup':
+    case 'undo':
     case 'openFile':
     case 'reveal':
       return id === null ? null : { type: raw['type'], id };

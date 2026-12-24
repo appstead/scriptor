@@ -28,7 +28,7 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 
 Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it is off: VS Code asks whether you trust the folder before it opens a terminal there.
 
-Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file or working directory is gone, or a command whose folder is gone, is marked *not found*, and *Find file* on its key points it to the new place.
+Removing a script or a group only removes it from Scriptor; files are never touched. Nothing is asked first: *Undo* puts it back in its place. A script whose file or working directory is gone, or a command whose folder is gone, is marked *not found*, and *Find file* on its key points it to the new place.
 
 ## How a script is run
 

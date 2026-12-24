@@ -150,6 +150,31 @@ export const removeGroup = (lib: Library, id: GroupId): Library => ({
   scripts: lib.scripts.map((s) => (s.groupId === id ? { ...s, groupId: null } : s)),
 });
 
+/** Puts back what `before` has and `after` has not, each next to the one it followed. */
+function putBack<T extends { id: string }>(now: readonly T[], before: readonly T[], after: readonly T[]): T[] {
+  const result = [...now];
+  before.forEach((item, i) => {
+    if ([...after, ...now].some((other) => other.id === item.id)) return;
+    const previous = before.slice(0, i).filter((other) => result.some((r) => r.id === other.id)).at(-1);
+    result.splice(result.findIndex((r) => r.id === previous?.id) + 1, 0, item);
+  });
+  return result;
+}
+
+/** Undoes the removal that made `after` of `before`, and keeps what has changed in the library since. */
+export function undoRemoval(now: Library, { before, after }: { before: Library; after: Library }): Library {
+  const groups = putBack(now.groups, before.groups, after.groups);
+  const lostGroup = (script: Script): GroupId | null => {
+    const had = before.scripts.find((s) => s.id === script.id)?.groupId ?? null;
+    return had !== null && !after.groups.some((g) => g.id === had) ? had : null;
+  };
+  const scripts = putBack(now.scripts, before.scripts, after.scripts).map((script) => {
+    const groupId = script.groupId ?? lostGroup(script);
+    return { ...script, groupId: groups.some((g) => g.id === groupId) ? groupId : null };
+  });
+  return { groups, scripts };
+}
+
 export const markRun = (lib: Library, ids: readonly ScriptId[], at: number): Library => ({
   ...lib,
   scripts: lib.scripts.map((s) => (ids.includes(s.id) ? { ...s, lastRunAt: at } : s)),

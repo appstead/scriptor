@@ -34,7 +34,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 
 **The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `placeholders.ts`, `runLine.ts`, `types.ts`), and with the `.js` extension.
 
-**The look.** A script is a key, and its edge has the colour of the group; yellow is only for the one main action of a screen. Surfaces and text come from the theme of VS Code. The hues are in `media/app.css` and, for the view, in `media/tree/`: change both. Files on disk are never changed or deleted; removing a script only takes it out of the library.
+**The look.** A script is a key, and its edge has the colour of the group; yellow is only for the one main action of a screen. Surfaces and text come from the theme of VS Code. The hues are in `media/app.css` and, for the view, in `media/tree/`: change both. Files on disk are never changed or deleted; removing a script only takes it out of the library, so it is not asked about: `undoRemoval` brings it back, on the page or from the notification.
 
 ## Build
 

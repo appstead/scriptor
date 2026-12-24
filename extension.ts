@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { Store } from './src/store';
 import { Runs } from './src/runs';
 import { Actions } from './src/actions';
+import type { Removal } from './src/actions';
 import { ScriptTree } from './src/tree';
 import { DashboardPanel } from './src/panel';
 import { isKnownFile, summaryOf } from './src/core/command';
@@ -21,6 +22,10 @@ const filesOf = (clicked: unknown, selected: unknown): string[] =>
     .filter((uri): uri is vscode.Uri => uri instanceof vscode.Uri && uri.scheme === 'file')
     .map((uri) => uri.fsPath)
     .filter(isKnownFile);
+
+async function offerUndo(removal: Removal | undefined): Promise<void> {
+  if (removal && (await vscode.window.showInformationMessage(`${removal.text}.`, 'Undo'))) await removal.undo();
+}
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
@@ -140,13 +145,13 @@ export function activate(context: vscode.ExtensionContext): void {
       const id = scriptIdOf(arg);
       return id && actions.reveal(id);
     }),
-    on('scriptor.removeScript', (arg) => {
+    on('scriptor.removeScript', async (arg) => {
       const id = scriptIdOf(arg);
-      return id && actions.removeScript(id);
+      if (id) await offerUndo(await actions.removeScript(id));
     }),
-    on('scriptor.removeGroup', (arg) => {
+    on('scriptor.removeGroup', async (arg) => {
       const id = groupIdOf(arg);
-      return id && actions.removeGroup(id);
+      if (id) await offerUndo(await actions.removeGroup(id));
     })
   );
 }

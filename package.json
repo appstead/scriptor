@@ -194,7 +194,7 @@
       },
       {
         "command": "scriptor.removeScript",
-        "title": "Remove Script…",
+        "title": "Remove Script",
         "category": "Scriptor",
         "icon": "$(trash)"
       },
@@ -206,7 +206,7 @@
       },
       {
         "command": "scriptor.removeGroup",
-        "title": "Remove Group…",
+        "title": "Remove Group",
         "category": "Scriptor",
         "icon": "$(trash)"
       }

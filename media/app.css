@@ -346,6 +346,9 @@ details > :not(summary) { margin-top: 16px; }
 .toast { display: flex; align-items: center; gap: 9px; max-width: min(560px, calc(100vw - 32px)); padding: 12px 16px; border-radius: 13px; background: #eeeef0; color: var(--ink); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5); font-weight: 500; animation: pop 0.16s ease-out both; }
 .toast .i { color: #1f8a62; stroke-width: 2.4; }
 .toast.error .i { color: #c73a2e; }
+.undo { margin: -4px -6px -4px 14px; padding: 4px 8px; border-radius: 7px; color: #8a5a00; font-weight: 700; pointer-events: auto; }
+.undo:hover { background: rgba(127, 127, 127, 0.2); }
+body.vscode-light .undo { color: var(--loud); }
 body.vscode-light .toast { background: #26272b; color: #eeeef0; }
 body.vscode-light .toast .i { color: #6fd6b0; }
 body.vscode-light .toast.error .i { color: #ff8a7f; }

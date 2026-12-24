@@ -6,7 +6,7 @@ import { saveGroup, saveScript, validateGroup, validateScript } from './core/lib
 import type { GroupId, ScriptId } from './core/types';
 import { parseClientMessage } from './protocol';
 import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from './protocol';
-import type { Actions } from './actions';
+import type { Actions, Removal } from './actions';
 import { missingPath } from './disk';
 import type { Runs } from './runs';
 import type { Store } from './store';
@@ -31,6 +31,8 @@ export class DashboardPanel {
   private static current: DashboardPanel | undefined;
   private ready = false;
   private queued: HostMessage[] = [];
+  /** What was removed on the page and can be brought back, by its id. */
+  private readonly removals = new Map<string, Removal>();
   private readonly disposables: vscode.Disposable[] = [];
   private readonly panel: vscode.WebviewPanel;
   private readonly store: Store;
@@ -75,6 +77,12 @@ export class DashboardPanel {
 
   private toast(kind: 'ok' | 'error', text: string): void {
     this.post({ type: 'toast', kind, text });
+  }
+
+  private removed(id: string, removal: Removal | undefined): void {
+    if (!removal) return;
+    this.removals.set(id, removal);
+    this.post({ type: 'removed', id, text: removal.text });
   }
 
   private sendRuns(): void {
@@ -136,10 +144,12 @@ export class DashboardPanel {
       case 'reveal':
         return this.actions.reveal(message.id as ScriptId);
       case 'removeScript':
-        await this.actions.removeScript(message.id as ScriptId);
-        return;
+        return this.removed(message.id, await this.actions.removeScript(message.id as ScriptId));
       case 'removeGroup':
-        await this.actions.removeGroup(message.id as GroupId);
+        return this.removed(message.id, await this.actions.removeGroup(message.id as GroupId));
+      case 'undo':
+        await this.removals.get(message.id)?.undo();
+        this.removals.delete(message.id);
         return;
       case 'pick': {
         const picked = await this.actions.pick(message.target, expandHome(message.from, os.homedir()));

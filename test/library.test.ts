@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, undoRemoval, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
@@ -86,6 +86,29 @@ test('removeScript removes only that script', () => {
   lib = saveScript(lib, draft({ path: '/x/b.sh' }), ids);
   lib = removeScript(lib, lib.scripts[0]!.id as ScriptId);
   assert.deepEqual(lib.scripts.map((s) => s.path), ['/x/b.sh']);
+});
+
+test('undoRemoval puts a script and a group back in their places', () => {
+  const named = (id: string, groupId: string | null = null) => ({ id, name: id, path: `/x/${id}.sh`, groupId });
+  const lib = parseLibrary({ groups: [{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }], scripts: [named('a', 'g1'), named('b', 'g1'), named('c'), named('d', 'g2')] });
+  const show = (l: typeof lib) => [l.groups.map((g) => g.id), l.scripts.map((s) => `${s.id}:${s.groupId}`)];
+
+  for (const id of ['a', 'b', 'd']) {
+    const after = removeScript(lib, id as ScriptId);
+    assert.deepEqual(undoRemoval(after, { before: lib, after }), lib);
+  }
+  const noGroup = removeGroup(lib, 'g1' as GroupId);
+  assert.deepEqual(undoRemoval(noGroup, { before: lib, after: noGroup }), lib);
+
+  // What was changed in the meantime stays: `a` was moved to another group, `c` was removed.
+  const moved = removeScript({ ...noGroup, scripts: noGroup.scripts.map((s) => (s.id === 'a' ? { ...s, groupId: 'g2' as GroupId } : s)) }, 'c' as ScriptId);
+  assert.deepEqual(show(undoRemoval(moved, { before: lib, after: noGroup })), [['g1', 'g2'], ['a:g2', 'b:g1', 'd:g2']]);
+
+  // The group of the script went after it.
+  const noScript = removeScript(lib, 'b' as ScriptId);
+  assert.deepEqual(show(undoRemoval(removeGroup(noScript, 'g1' as GroupId), { before: lib, after: noScript })), [['g2'], ['a:null', 'b:null', 'c:null', 'd:g2']]);
+  // Undone twice, nothing doubles.
+  assert.deepEqual(undoRemoval(lib, { before: lib, after: noScript }), lib);
 });
 
 test('rememberArgs keeps the last ten, the newest first and each once', () => {

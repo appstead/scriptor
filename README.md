@@ -15,6 +15,8 @@ A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and mor
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶. Right-click for edit, open the file, reveal, remove.
 - **Run Script…** in the Command Palette runs any script from a quick pick.
 
+Scriptor also works in a folder you have not trusted (Restricted Mode): VS Code asks whether you trust the folder before it opens a terminal there.
+
 Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file is gone, or a command whose folder is gone, is marked *Not found*.
 
 ## How a script is run

@@ -24,6 +24,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `media/keys.ts`, `media/start.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, what is there without any keys, the run bar, the dialogs, what they share |
 | `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
 | `media/tree/` | the icons of the *Scripts* view, one for each hue |
+| `docs/images/` | the pictures of the README, taken in a real VS Code with made-up scripts; not in the `.vsix`, the Marketplace loads them from `main` on GitHub |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
 

@@ -1,5 +1,7 @@
 # Scriptor
 
+![Scriptor finds the scripts of a project, runs dev with a click and deploy with the arguments typed after its name](docs/images/demo.gif)
+
 Stop looking for that one script, and for the flags it needs. Scriptor keeps your scripts and commands in one place, in groups, and runs each one in a terminal with a click, the same as if you had typed it yourself.
 
 - **Any script or command**: `.sh`, `.js`, `.ts`, `.py`, `.ps1` and more, or a line like `npm run dev` in a project folder.
@@ -7,6 +9,10 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 - **Asks before it runs**: `deploy.py --env ${input:env|dev|staging|prod}` offers the list first.
 - **Ready in a minute**: import from `package.json`, a `Makefile` or a folder, or right-click a file in the Explorer.
 - **Yours**: a run is a plain line in your own terminal and shell. Files are never changed, and nothing is sent anywhere.
+
+It needs VS Code 1.93 or newer.
+
+![The dashboard: scripts as keys in three groups, one is running, one has failed](docs/images/dashboard.png)
 
 ## Using it
 
@@ -16,6 +22,8 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 - **Add**: paste the path of a script file (`~` works, or pick it with *Browse*), or type any command line (`npm run dev`, `make test`, `docker compose up -d`). Scriptor sees which one it is and says so; the link next to it changes that. A command also needs the folder it runs in. The name is optional: it defaults to the file name or the command.
 
   *Default arguments* are added to every plain run. Choose a group if you want one, or make a new one right there.
+
+  ![The dialog of a new script: a path, a name, arguments and a group](docs/images/add.png)
 - **From the Explorer**: right-click a script file, or its editor tab, and choose *Add to Scriptor* or *Run in Scriptor*. The second runs the file without adding it; a file you have already added runs with its own interpreter and arguments. Several selected files work too.
 - **First time in a project**: when Scriptor has nothing to show, it looks for scripts in the open project and offers what it finds, with the usual ones (`dev`, `build`, `test` and the like) already ticked. *Add* puts them into a group with the name of the project. It only looks in a folder you trust, and runs nothing.
 - **Import**: *Import from Project…* finds what the open project has to run: the scripts of every `package.json` (with npm, pnpm, yarn or bun, by the lock file), the targets of a `Makefile`, and the script files in `scripts`, `script`, `bin` and `tools`. Tick what you want and choose a group. *Import from Folder…* does the same for any one folder, e.g. `~/bin`; it is on the right-click menu of folders too.
@@ -24,6 +32,8 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 - **While it runs** the key stays down, lit, with the time it has been running. Press it to see its terminal. *Stop* presses Ctrl+C there; if the script is still running after 5 seconds, Scriptor offers to close the terminal. *Restart*, under **…**, stops it and types the same line again in the same terminal. A group with something running has *Stop* too, and *Run the rest* leaves alone what already runs.
 - **When it ends** the key says how: a check mark, or the exit code. Scriptor learns this from the [shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) of VS Code (bash, zsh, fish, PowerShell). In a shell without it, such as Command Prompt, a script runs as well, but its key shows only when.
 - **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. On the dashboard the button with the sliders opens the same list under the run bar; elsewhere it is in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
+
+  ![The arguments of a script in the run bar: the default ones, the last used ones, or none](docs/images/arguments.png)
 - **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, remove.
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, open the file, reveal, remove.
 - **Run Script…** in the Command Palette runs any script from a quick pick.

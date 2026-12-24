@@ -1,5 +1,6 @@
 import { HUES } from './core/types';
 import type { RunState } from './core/runs';
+import type { ScopeName } from './core/scope';
 import type { GroupDraft, Hue, ScriptDraft, ScriptType } from './core/types';
 
 export interface GroupView {
@@ -26,6 +27,8 @@ export interface ScriptView {
   missing: string | null;
   /** The line that is typed for it, before the arguments. */
   line: string;
+  /** It is of the project that is open. */
+  here: boolean;
 }
 
 /** The last run of a script in this window. */
@@ -47,6 +50,7 @@ export interface KindView {
 
 export type ClientMessage =
   | { type: 'ready' }
+  | { type: 'scope'; scope: ScopeName }
   | { type: 'import' }
   /** `args` are for this run only; null runs with the default ones. */
   | { type: 'run'; id: string; args: string | null }
@@ -70,7 +74,8 @@ export type ClientMessage =
   | { type: 'reveal'; id: string };
 
 export type HostMessage =
-  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView> }
+  /** `project` is the name of the open project; null when there is none, and then `scope` is `all`. */
+  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName }
   /** Apart from `state`: a run changes often, and the library does not have to be read and checked for it. */
   | { type: 'runs'; runs: RunView[] }
   | { type: 'picked'; target: 'file' | 'folder'; path: string }
@@ -121,6 +126,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'ready':
     case 'import':
       return { type: raw['type'] };
+    case 'scope':
+      return raw['scope'] === 'project' || raw['scope'] === 'all' ? { type: 'scope', scope: raw['scope'] } : null;
     case 'run': {
       const args = optStr(raw, 'args');
       return id === null || args === undefined ? null : { type: 'run', id, args };

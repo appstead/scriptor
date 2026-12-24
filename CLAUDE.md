@@ -9,6 +9,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `extension.ts` | only wires `activate()`: commands, the tree view, the quick picks, disposables |
 | `src/store.ts` | `Store`: the library in `globalState`, and the event that it changed |
 | `src/runs.ts` | `Runs`: the runs of this window and their terminals; starts, stops and restarts them |
+| `src/scope.ts` | `Scope`: whether this window shows only the scripts of its project; kept in `workspaceState` |
 | `src/actions.ts` | `Actions`: run, open, reveal, remove, pick a file; the tree, the commands and the dashboard all go through it |
 | `src/argsPicker.ts` | the quick pick that asks for the arguments of a run |
 | `src/discover.ts` | finds and reads the files scripts are imported from |
@@ -18,7 +19,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/tree.ts` | `ScriptTree`: the *Scripts* view |
 | `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
-| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run) |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `project.ts` (whether a script is of the open project), `scope.ts` (what is shown of the library), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run) |
 | `media/app.ts` | the dashboard page: its state, the events, the messages |
 | `media/keys.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, the run bar, the dialogs, what they share |
 | `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
@@ -30,11 +31,13 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 
 **How a run goes** is what the shell integration of VS Code tells about its terminal (`onDidStart…`/`onDidEndTerminalShellExecution`), and `nextState` makes a state of it. Without shell integration the state is `silent`: do not guess. Runs live in memory only. The dashboard gets them in a message of its own (`runs`), because `state` checks the disk. Stop is Ctrl+C; Scriptor closes a terminal only when the user agrees to it.
 
+**What is in sight.** `Scope` narrows the view, the dashboard and what is done to a group: nothing that is hidden is run or stopped with its group. The library itself and the quick picks of single scripts stay whole. All is shown until the user chooses.
+
 **The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
 
-**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `placeholders.ts`, `runLine.ts`, `types.ts`), and with the `.js` extension.
+**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `placeholders.ts`, `runLine.ts`, `scope.ts`, `types.ts`), and with the `.js` extension.
 
-**The look.** A script is a key, and its edge has the colour of the group; yellow is only for the one main action of a screen. Surfaces and text come from the theme of VS Code. The hues are in `media/app.css` and, for the view, in `media/tree/`: change both. Files on disk are never changed or deleted; removing a script only takes it out of the library, so it is not asked about: `undoRemoval` brings it back, on the page or from the notification.
+**The look.** A script is a key, and its edge has the colour of the group; yellow is only for the one main action of a screen, and for the line under the chosen tab. Surfaces and text come from the theme of VS Code. The hues are in `media/app.css` and, for the view, in `media/tree/`: change both. Files on disk are never changed or deleted; removing a script only takes it out of the library, so it is not asked about: `undoRemoval` brings it back, on the page or from the notification.
 
 ## Build
 

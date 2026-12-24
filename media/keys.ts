@@ -1,6 +1,7 @@
 // The board: a key for each script, in groups.
 import { findPlaceholders, showPlaceholders } from '../src/core/placeholders.js';
 import type { InputRequest } from '../src/core/placeholders.js';
+import type { ScopeName } from '../src/core/scope.js';
 import type { Hue } from '../src/core/types.js';
 import type { GroupView, RunView, ScriptView } from '../src/protocol.js';
 import { ago, basename, button, esc, icon, iconButton, lasted } from './html.js';
@@ -114,8 +115,8 @@ function sectionHtml({ title, group, scripts, runs, digits, open }: SectionOptio
   const head = group
     ? `<h2><button class="fold" data-action="fold" data-id="${esc(group.id)}" aria-expanded="${open}">${swatch}${icon('chevron')}${heading}</button></h2>${names}
     <div class="group-tools">${iconButton('edit-group', group.id, 'pencil', 'Edit the group')}${iconButton('add-script', group.id, 'plus', 'Add a script to this group')}</div>
-    ${live ? quiet('stop-group', 'stop', `Stop ${live} running`, 'Stop every script of the group that is running') : ''}
-    ${live < scripts.length ? quiet('run-group', 'play', live ? 'Run the rest' : 'Run all', `Run every script of the group${live ? ' that is not running' : ''}, each in its own terminal`) : ''}`
+    ${live ? quiet('stop-group', 'stop', `Stop ${live} running`, 'Stop the scripts here that are running') : ''}
+    ${live < scripts.length ? quiet('run-group', 'play', live ? 'Run the rest' : 'Run all', `Run every script here${live ? ' that is not running' : ''}, each in its own terminal`) : ''}`
     : `<h2>${swatch}${heading}</h2>`;
   const body = scripts.length
     ? `<div class="keys">${scripts.map((s) => keyHtml(s, runs.get(s.id), digits.get(s.id))).join('')}</div>`
@@ -157,6 +158,23 @@ export const emptyHtml = (): string => `<div class="empty">
     ${button({ action: 'add-script', label: 'Add script', icon: 'plus', loud: true })}
     ${button({ action: 'import', label: 'Import from project', icon: 'import' })}
     ${button({ action: 'add-group', label: 'New group', icon: 'folder' })}
+  </div>
+</div>`;
+
+/** The choice between the open project and everything; none without a project. */
+export function scopeHtml(project: string | null, scope: ScopeName): string {
+  const tab = (name: ScopeName, label: string, title: string): string =>
+    `<button data-action="scope" data-value="${name}" aria-pressed="${name === scope}" title="${esc(title)}">${esc(label)}</button>`;
+  return project === null ? '' : tab('project', project, `Only the scripts in the folder of ${project}`) + tab('all', 'All projects', 'Every script there is');
+}
+
+/** The board of a project that has nothing in Scriptor, while other projects have. */
+export const emptyProjectHtml = (project: string): string => `<div class="empty">
+  <h2>Nothing from ${esc(project)} yet</h2>
+  <p>Your other scripts are under All projects. Bring in what this one has to run, or add a script yourself.</p>
+  <div class="empty-actions">
+    ${button({ action: 'import', label: 'Import from project', icon: 'import', loud: true })}
+    ${button({ action: 'add-script', label: 'Add script', icon: 'plus' })}
   </div>
 </div>`;
 

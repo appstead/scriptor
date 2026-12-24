@@ -3,11 +3,13 @@ import { isDeepStrictEqual } from 'util';
 import { scriptKind, summaryOf } from './core/command';
 import { isLive } from './core/runs';
 import { missingPath } from './disk';
+import { onlyShown } from './core/scope';
 import type { Group, Hue, Script, ScriptId } from './core/types';
 import type { Runs, ShownRun } from './runs';
+import type { Scope } from './scope';
 import type { Store } from './store';
 
-export type TreeNode = { kind: 'group'; group: Group; count: number } | { kind: 'script'; script: Script };
+export type TreeNode = { kind: 'group'; group: Group; scripts: readonly Script[] } | { kind: 'script'; script: Script };
 
 /** What the last run has to say, or null when that is nothing new. */
 function statusOf(run: ShownRun | undefined): string | null {
@@ -28,11 +30,12 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
   constructor(
     private readonly store: Store,
     private readonly runs: Runs,
+    private readonly scope: Scope,
     /** The folder of the icons. */
     private readonly icons: vscode.Uri
   ) {
     const redraw = (): void => this.changed.fire();
-    this.subscription = vscode.Disposable.from(store.onDidChange(redraw), runs.onDidChange(redraw));
+    this.subscription = vscode.Disposable.from(store.onDidChange(redraw), runs.onDidChange(redraw), scope.onDidChange(redraw));
   }
 
   /** Looks for the scripts on disk, and redraws the view when what is missing has changed. */
@@ -52,23 +55,19 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
   }
 
   getChildren(node?: TreeNode): TreeNode[] {
-    const { groups, scripts } = this.store.get();
-    if (!node) {
-      return [
-        ...groups.map((group): TreeNode => ({ kind: 'group', group, count: scripts.filter((s) => s.groupId === group.id).length })),
-        ...scripts.filter((s) => !s.groupId).map((script): TreeNode => ({ kind: 'script', script })),
-      ];
-    }
-    return node.kind === 'group' ? scripts.filter((s) => s.groupId === node.group.id).map((script): TreeNode => ({ kind: 'script', script })) : [];
+    const nodes = (scripts: readonly Script[]): TreeNode[] => scripts.map((script) => ({ kind: 'script', script }));
+    if (node) return node.kind === 'group' ? nodes(node.scripts) : [];
+    const { groups, scripts } = onlyShown(this.store.get(), (s) => this.scope.shows(s));
+    return [...groups.map((group): TreeNode => ({ kind: 'group', group, scripts: scripts.filter((s) => s.groupId === group.id) })), ...nodes(scripts.filter((s) => !s.groupId))];
   }
 
   getTreeItem(node: TreeNode): vscode.TreeItem {
     if (node.kind === 'group') {
       const item = new vscode.TreeItem(node.group.name, vscode.TreeItemCollapsibleState.Expanded);
       item.id = `g:${node.group.id}`;
-      item.description = String(node.count);
+      item.description = String(node.scripts.length);
       item.iconPath = this.icon('group', node.group.hue);
-      const live = this.store.get().scripts.some((s) => s.groupId === node.group.id && this.runs.isLive(s.id));
+      const live = node.scripts.some((s) => this.runs.isLive(s.id));
       item.contextValue = live ? 'group.running' : 'group';
       return item;
     }

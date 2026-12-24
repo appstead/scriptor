@@ -11,6 +11,7 @@ import { exists, missingPath } from './disk';
 import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
 import type { Runs } from './runs';
+import type { Scope } from './scope';
 import type { Store } from './store';
 
 /** A script and the arguments of one run of it. */
@@ -31,7 +32,8 @@ export interface Removal {
 export class Actions {
   constructor(
     private readonly store: Store,
-    private readonly runs: Runs
+    private readonly runs: Runs,
+    private readonly scope: Scope
   ) {}
 
   script(id: ScriptId): Script | undefined {
@@ -122,13 +124,14 @@ export class Actions {
     await this.store.update((lib) => importScripts(lib, imports));
     const added = this.store.get().scripts.slice(before);
     const [first] = added;
+    const note = this.scope.noteOn(added);
     if (!first) {
       vscode.window.showInformationMessage(imports.drafts.length === 1 ? 'This script is already in Scriptor.' : 'These scripts are already in Scriptor.');
     } else if (added.length === 1) {
-      const edit = await vscode.window.showInformationMessage(`Added "${first.name}" to Scriptor.`, 'Edit');
+      const edit = await vscode.window.showInformationMessage(`Added "${first.name}" to Scriptor.${note}`, 'Edit');
       if (edit) await vscode.commands.executeCommand('scriptor.editScript', first.id);
     } else {
-      const open = await vscode.window.showInformationMessage(`Added ${added.length} scripts to Scriptor.`, 'Open Scriptor');
+      const open = await vscode.window.showInformationMessage(`Added ${added.length} scripts to Scriptor.${note}`, 'Open Scriptor');
       if (open) await vscode.commands.executeCommand('scriptor.open');
     }
   }
@@ -182,17 +185,18 @@ export class Actions {
     return { line: buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: filled, shell, platform: process.platform }), args: filled };
   }
 
-  /** Runs the scripts of the group, except those that are running already. */
+  /** Runs the scripts of the group that are in sight, except those that are running already. */
   runGroup(id: GroupId): Promise<void> {
-    return this.run(this.idsOf(id).filter((script) => !this.runs.isLive(script)));
+    return this.run(this.shownIn(id).filter((script) => !this.runs.isLive(script)));
   }
 
   async stop(ids: readonly ScriptId[]): Promise<void> {
     await Promise.all(ids.map((id) => this.runs.stop(id)));
   }
 
+  /** Stops the scripts of the group that are in sight. */
   stopGroup(id: GroupId): Promise<void> {
-    return this.stop(this.idsOf(id).filter((script) => this.runs.isLive(script)));
+    return this.stop(this.shownIn(id).filter((script) => this.runs.isLive(script)));
   }
 
   /** Stops the script and types the same line again. */
@@ -204,8 +208,9 @@ export class Actions {
     this.runs.showTerminal(id);
   }
 
-  private idsOf(id: GroupId): ScriptId[] {
-    return this.store.get().scripts.filter((s) => s.groupId === id).map((s) => s.id);
+  /** Not what the group has in other projects while only this one is shown: nothing out of sight is run or stopped. */
+  private shownIn(id: GroupId): ScriptId[] {
+    return this.store.get().scripts.filter((s) => s.groupId === id && this.scope.shows(s)).map((s) => s.id);
   }
 
   async openFile(id: ScriptId): Promise<void> {
@@ -227,7 +232,7 @@ export class Actions {
   async removeGroup(id: GroupId): Promise<Removal | undefined> {
     const group = this.group(id);
     if (!group) return undefined;
-    const left = this.idsOf(id).length;
+    const left = this.store.get().scripts.some((s) => s.groupId === id);
     return this.remove(`Group "${group.name}" removed${left ? ', its scripts stay' : ''}`, (lib) => removeGroup(lib, id));
   }
 

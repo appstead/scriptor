@@ -5,6 +5,7 @@ import { parseClientMessage } from '../src/protocol';
 test('parseClientMessage accepts the known messages', () => {
   assert.deepEqual(parseClientMessage({ type: 'ready' }), { type: 'ready' });
   assert.deepEqual(parseClientMessage({ type: 'import' }), { type: 'import' });
+  assert.deepEqual(parseClientMessage({ type: 'scope', scope: 'project' }), { type: 'scope', scope: 'project' });
   assert.deepEqual(parseClientMessage({ type: 'run', id: 'a1', args: null }), { type: 'run', id: 'a1', args: null });
   assert.deepEqual(parseClientMessage({ type: 'run', id: 'a1', args: '--full' }), { type: 'run', id: 'a1', args: '--full' });
   assert.deepEqual(parseClientMessage({ type: 'runChoice', id: 'a1', name: 'env', value: 'dev' }), { type: 'runChoice', id: 'a1', name: 'env', value: 'dev' });
@@ -13,7 +14,7 @@ test('parseClientMessage accepts the known messages', () => {
 });
 
 test('parseClientMessage rejects what is not a known message', () => {
-  for (const bad of [null, 'run', [], {}, { type: 'run' }, { type: 'run', id: 'a1' }, { type: 'run', id: 3, args: null }, { type: 'run', id: 'a1', args: 3 }, { type: 'runChoice', id: 'a1', name: 'env' }, { type: 'forgetArgs', id: 'a1' }, { type: 'pick', target: 'disk', from: '' }, { type: 'pick', target: 'file' }, { type: 'nope' }]) {
+  for (const bad of [null, 'run', [], {}, { type: 'run' }, { type: 'run', id: 'a1' }, { type: 'run', id: 3, args: null }, { type: 'run', id: 'a1', args: 3 }, { type: 'runChoice', id: 'a1', name: 'env' }, { type: 'forgetArgs', id: 'a1' }, { type: 'pick', target: 'disk', from: '' }, { type: 'pick', target: 'file' }, { type: 'scope', scope: 'here' }, { type: 'nope' }]) {
     assert.equal(parseClientMessage(bad), null);
   }
 });

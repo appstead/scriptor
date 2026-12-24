@@ -87,7 +87,13 @@
     "viewsWelcome": [
       {
         "view": "scriptor.scripts",
-        "contents": "Keep your scripts in one place and run any of them in a terminal with a click. Shell, Node, Python and more.\n[$(add) Add Script](command:scriptor.addScript)\n[$(cloud-download) Import from Project](command:scriptor.importProject)\n[$(new-folder) New Group](command:scriptor.addGroup)\n[$(rocket) Open Scriptor](command:scriptor.open)"
+        "contents": "Keep your scripts in one place and run any of them in a terminal with a click. Shell, Node, Python and more.\n[$(add) Add Script](command:scriptor.addScript)\n[$(cloud-download) Import from Project](command:scriptor.importProject)\n[$(new-folder) New Group](command:scriptor.addGroup)\n[$(rocket) Open Scriptor](command:scriptor.open)",
+        "when": "scriptor.scope != project"
+      },
+      {
+        "view": "scriptor.scripts",
+        "contents": "Nothing from this project yet. Your other scripts are under All projects.\n[$(cloud-download) Import from Project](command:scriptor.importProject)\n[$(add) Add Script](command:scriptor.addScript)\n[Show All Projects](command:scriptor.showAll)",
+        "when": "scriptor.scope == project"
       }
     ],
     "commands": [
@@ -96,6 +102,18 @@
         "title": "Open Scriptor",
         "category": "Scriptor",
         "icon": "$(rocket)"
+      },
+      {
+        "command": "scriptor.showProject",
+        "title": "Show Only This Project",
+        "category": "Scriptor",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "scriptor.showAll",
+        "title": "Show All Projects",
+        "category": "Scriptor",
+        "icon": "$(filter-filled)"
       },
       {
         "command": "scriptor.addScript",
@@ -229,6 +247,16 @@
           "group": "navigation@3"
         },
         {
+          "command": "scriptor.showProject",
+          "when": "view == scriptor.scripts && scriptor.scope == all",
+          "group": "navigation@4"
+        },
+        {
+          "command": "scriptor.showAll",
+          "when": "view == scriptor.scripts && scriptor.scope == project",
+          "group": "navigation@4"
+        },
+        {
           "command": "scriptor.importProject",
           "when": "view == scriptor.scripts",
           "group": "1_import@1"
@@ -337,6 +365,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "scriptor.showProject",
+          "when": "scriptor.scope == all"
+        },
+        {
+          "command": "scriptor.showAll",
+          "when": "scriptor.scope == project"
+        },
         {
           "command": "scriptor.addFile",
           "when": "false"

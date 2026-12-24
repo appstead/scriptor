@@ -14,21 +14,28 @@ export type BarRow =
   | { kind: 'run'; script: ScriptView; args: string | null; recent: boolean }
   /** The name was probably mistyped: the row puts the right one into the bar, and runs nothing. */
   | { kind: 'fill'; script: ScriptView; args: string }
+  /** Only other projects have such scripts: the row shows them, and runs nothing. */
+  | { kind: 'widen'; count: number }
   | { kind: 'add'; line: string };
 
 export interface BarOptions {
   scripts: readonly ScriptView[];
+  /** The scripts of other projects, while only this one is shown. */
+  hidden: readonly ScriptView[];
   typed: string;
   preferred: string | null;
 }
 
-export function barRows({ scripts, typed, preferred }: BarOptions): BarRow[] {
+export function barRows({ scripts, hidden, typed, preferred }: BarOptions): BarRow[] {
   if (!typed.trim()) return [];
   const matches = matchLine({ scripts, typed, preferred });
   const [lead, ...others] = matches.map(({ script, args }): BarRow & { kind: 'run' } => ({ kind: 'run', script, args: args || null, recent: false }));
   if (!lead) {
-    const closest = closestTo(scripts, typed);
-    return [...(closest ? [{ kind: 'fill', ...closest } as const] : []), { kind: 'add', line: typed.trim() }];
+    const add: BarRow = { kind: 'add', line: typed.trim() };
+    const count = matchLine({ scripts: hidden, typed, preferred }).length;
+    if (count) return [{ kind: 'widen', count }, add];
+    const closest = closestTo(scripts, typed) ?? closestTo(hidden, typed);
+    return closest ? [{ kind: 'fill', ...closest }, add] : [add];
   }
   const { script } = lead;
   // Two scripts of the same name: whose arguments these are would not be clear.
@@ -55,15 +62,18 @@ export interface BarViewOptions {
   active: number;
   groups: readonly GroupView[];
   typed: string;
+  /** The project, while only its scripts are shown; else null. */
+  only: string | null;
 }
 
-export function suggestionsHtml({ rows, active, groups, typed }: BarViewOptions): string {
+export function suggestionsHtml({ rows, active, groups, typed, only }: BarViewOptions): string {
   const hue = (s: ScriptView): string => hueClass(groups.find((g) => g.id === s.groupId)?.hue);
   const option = (i: number, classes: string, body: string): string =>
     `<div class="row ${classes}${i === active ? ' active' : ''}" role="option" id="row-${i}" aria-selected="${i === active}" data-action="row" data-id="${i}">${body}${icon('enter')}</div>`;
   const named = (s: ScriptView, args: string): string => `<span class="mini"></span><b>${esc(s.name)}</b><code>${esc(showPlaceholders(args))}</code>`;
   const html = rows.map((row, i) => {
     if (row.kind === 'add') return option(i, 'h-none', `${icon('plus')}<span>Add it as a new command</span><code>${esc(row.line)}</code><i></i>`);
+    if (row.kind === 'widen') return option(i, 'h-none', `${icon('search')}<span>Show ${row.count === 1 ? 'it' : `all ${row.count}`} under All projects</span><i></i>`);
     if (row.kind === 'fill') return option(i, hue(row.script), `${named(row.script, row.args)}<i>Fill in the name</i>`);
     const own = row.recent || row.args === '';
     if (!own) return option(i, hue(row.script), `${named(row.script, row.args ?? row.script.args)}<i>${esc(noteOf(row, groups))}</i>`);
@@ -76,9 +86,11 @@ export function suggestionsHtml({ rows, active, groups, typed }: BarViewOptions)
   const head =
     first?.kind === 'fill'
       ? `<p class="said">There is no script called ${esc(typed.trim().split(/\s+/).slice(0, first.script.name.split(/\s+/).length).join(' '))}. Did you mean this one?</p>`
-      : first?.kind === 'add'
-        ? '<p class="said">There is no script like this.</p>'
-        : '';
+      : first?.kind === 'widen' && only
+        ? `<p class="said">Not in ${esc(only)}, but ${first.count === 1 ? 'another project has a script' : 'other projects have scripts'} like this.</p>`
+        : first?.kind === 'add'
+          ? '<p class="said">There is no script like this.</p>'
+          : '';
   return `${head}<div id="rows" role="listbox" aria-label="Scripts">${html.join('')}</div>${previewHtml(rows[active])}`;
 }
 

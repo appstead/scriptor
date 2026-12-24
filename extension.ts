@@ -1,11 +1,13 @@
 import * as vscode from 'vscode';
 import { Store } from './src/store';
 import { Runs } from './src/runs';
+import { Scope } from './src/scope';
 import { Actions } from './src/actions';
 import type { Removal } from './src/actions';
 import { ScriptTree } from './src/tree';
 import { DashboardPanel } from './src/panel';
 import { isKnownFile, summaryOf } from './src/core/command';
+import { onlyShown } from './src/core/scope';
 import type { TreeNode } from './src/tree';
 import type { GroupId, ScriptId } from './src/core/types';
 
@@ -30,13 +32,19 @@ async function offerUndo(removal: Removal | undefined): Promise<void> {
 export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
   const runs = new Runs();
-  const actions = new Actions(store, runs);
-  const tree = new ScriptTree(store, runs, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
+  const scope = new Scope(context.workspaceState);
+  const actions = new Actions(store, runs, scope);
+  const tree = new ScriptTree(store, runs, scope, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
   const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true });
+  // Seen only where the view stands with others; alone in the sidebar it has no header, and the funnel says it.
+  const nameScope = (): void => {
+    view.description = scope.name === 'project' ? scope.project ?? '' : '';
+  };
+  nameScope();
   const checkDisk = (): void => {
     if (view.visible) void tree.checkDisk();
   };
-  const dashboard = (request?: Parameters<typeof DashboardPanel.show>[0]['request']): void => DashboardPanel.show({ context, store, runs, actions, request });
+  const dashboard = (request?: Parameters<typeof DashboardPanel.show>[0]['request']): void => DashboardPanel.show({ context, store, runs, scope, actions, request });
 
   async function pickScript(placeHolder: string): Promise<ScriptId | undefined> {
     const { scripts, groups } = store.get();
@@ -61,9 +69,9 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function pickGroup(placeHolder: string): Promise<GroupId | undefined> {
-    const { groups, scripts } = store.get();
+    const { groups, scripts } = onlyShown(store.get(), (s) => scope.shows(s));
     if (!groups.length) {
-      vscode.window.showInformationMessage('Scriptor has no groups yet.', 'New Group').then((a) => a && dashboard({ type: 'addGroup' }));
+      vscode.window.showInformationMessage('There are no groups here yet.', 'New Group').then((a) => a && dashboard({ type: 'addGroup' }));
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
@@ -84,16 +92,20 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     store,
     runs,
+    scope,
     tree,
     view,
     view.onDidChangeVisibility(checkDisk),
     store.onDidChange(checkDisk),
+    scope.onDidChange(nameScope),
     vscode.window.onDidChangeWindowState((state) => {
       if (!state.focused) return;
       store.refresh();
       checkDisk();
     }),
     on('scriptor.open', () => dashboard()),
+    on('scriptor.showProject', () => scope.choose('project')),
+    on('scriptor.showAll', () => scope.choose('all')),
     on('scriptor.addScript', (arg) => dashboard({ type: 'addScript', groupId: groupIdOf(arg) ?? null })),
     onFiles('scriptor.addFile', (files) => actions.addFiles(files)),
     onFiles('scriptor.runFile', (files) => actions.runFiles(files)),

@@ -9,6 +9,7 @@ import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from
 import type { Actions, Removal } from './actions';
 import { missingPath } from './disk';
 import type { Runs } from './runs';
+import type { Scope } from './scope';
 import type { Store } from './store';
 
 /** By extension: the dialog says what a typed path is, and what runs it. */
@@ -23,6 +24,7 @@ interface DashboardOptions {
   context: vscode.ExtensionContext;
   store: Store;
   runs: Runs;
+  scope: Scope;
   actions: Actions;
 }
 
@@ -37,6 +39,7 @@ export class DashboardPanel {
   private readonly panel: vscode.WebviewPanel;
   private readonly store: Store;
   private readonly runs: Runs;
+  private readonly scope: Scope;
   private readonly actions: Actions;
 
   /** Opens the dashboard, or brings it forward; `request` is shown once the page is up. */
@@ -46,9 +49,10 @@ export class DashboardPanel {
     if (request) open.post(request);
   }
 
-  private constructor({ context, store, runs, actions }: DashboardOptions) {
+  private constructor({ context, store, runs, scope, actions }: DashboardOptions) {
     this.store = store;
     this.runs = runs;
+    this.scope = scope;
     this.actions = actions;
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
     const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
@@ -66,6 +70,7 @@ export class DashboardPanel {
         if (message) void this.handle(message).catch((e: unknown) => this.toast('error', e instanceof Error ? e.message : String(e)));
       }),
       this.store.onDidChange(() => void this.sendState()),
+      this.scope.onDidChange(() => void this.sendState()),
       this.runs.onDidChange(() => this.sendRuns())
     );
   }
@@ -109,8 +114,9 @@ export class DashboardPanel {
       lastRunAt: s.lastRunAt,
       missing: missing[i] ?? null,
       line: this.actions.lineHead(s),
+      here: this.scope.isOfProject(s),
     }));
-    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS });
+    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS, project: this.scope.project, scope: this.scope.name });
   }
 
   private async handle(message: ClientMessage): Promise<void> {
@@ -121,6 +127,8 @@ export class DashboardPanel {
         await this.sendState();
         for (const m of this.queued.splice(0)) void this.panel.webview.postMessage(m);
         return;
+      case 'scope':
+        return this.scope.choose(message.scope);
       case 'run':
         return message.args === null ? this.actions.run([message.id as ScriptId]) : this.actions.runWith(message.id as ScriptId, message.args);
       case 'runChoice':
@@ -162,6 +170,9 @@ export class DashboardPanel {
         if (problem) return this.toast('error', problem);
         await this.store.update((lib) => saveScript(lib, draft));
         this.post({ type: 'saved', groupId: null });
+        const saved = this.store.get().scripts.find((s) => s.id === draft.id) ?? this.store.get().scripts.at(-1);
+        const note = saved ? this.scope.noteOn([saved]) : '';
+        if (note) this.toast('ok', `Saved.${note}`);
         return;
       }
       case 'saveGroup': {

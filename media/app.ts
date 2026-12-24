@@ -1,12 +1,14 @@
 // Scriptor dashboard. The host sends the whole state; this page renders it from HTML strings and handles clicks
 // by event delegation on `data-action`. The run bar, the menu and the dialog live outside the board, so redrawing
 // the board never steals focus.
+import { onlyShown } from '../src/core/scope.js';
+import type { ScopeName, Shelf } from '../src/core/scope.js';
 import { HUES } from '../src/core/types.js';
 import type { ClientMessage, GroupView, HostMessage, KindView, RunView, ScriptView } from '../src/protocol.js';
 import { defaultName, formOf, groupDialogHtml, hintHtml, newForm, previewKeyHtml, scriptDialogHtml, typeOf } from './dialogs.js';
 import type { ScriptForm } from './dialogs.js';
 import { button, esc, icon, lasted } from './html.js';
-import { boardHtml, digitsOf, emptyHtml, hueClass, menuHtml } from './keys.js';
+import { boardHtml, digitsOf, emptyHtml, emptyProjectHtml, hueClass, menuHtml, scopeHtml } from './keys.js';
 import { barRows, suggestionsHtml } from './runBar.js';
 import type { BarRow } from './runBar.js';
 
@@ -21,6 +23,8 @@ const post = (message: ClientMessage): void => api.postMessage(message);
 let groups: GroupView[] = [];
 let scripts: ScriptView[] = [];
 let kinds: Record<string, KindView> = {};
+let project: string | null = null;
+let scope: ScopeName = 'all';
 let runs: ReadonlyMap<string, RunView> = new Map();
 let loaded = false;
 const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
@@ -71,15 +75,29 @@ function giveFocusBack(): void {
 
 // ---------- board ----------
 
+/** What the chosen tab has. */
+const shown = (): Shelf<GroupView, ScriptView> => onlyShown({ groups, scripts }, (s) => scope === 'all' || s.here);
+
 function renderBoard(): void {
   if (!loaded) return;
   const empty = !scripts.length && !groups.length;
   el('top').classList.toggle('hidden', empty);
   el('bar').classList.toggle('hidden', empty);
-  const board = { groups, scripts, runs, collapsed };
+  el('scope').innerHTML = empty ? '' : scopeHtml(project, scope);
+  const board = { ...shown(), runs, collapsed };
   const digits = digitsOf(board).size;
   el('digits').textContent = digits ? `Press ${digits > 1 ? `1–${digits}` : '1'} to run` : '';
-  el('board').innerHTML = empty ? emptyHtml() : boardHtml(board);
+  const bare = project !== null && !board.groups.length && !board.scripts.length;
+  el('board').innerHTML = empty ? emptyHtml() : bare ? emptyProjectHtml(project ?? '') : boardHtml(board);
+}
+
+/** Shows the other tab at once: the state that says so comes a moment later. */
+function choose(next: ScopeName): void {
+  scope = next;
+  post({ type: 'scope', scope });
+  active = 0;
+  keepFocus(renderBoard);
+  renderBar();
 }
 
 // ---------- run bar ----------
@@ -89,11 +107,12 @@ const bar = (): HTMLInputElement => el<HTMLInputElement>('q');
 /** Draws what the bar offers; nothing when it is empty or not in use. */
 function renderBar(): void {
   const typed = bar().value;
-  rows = barRows({ scripts, typed, preferred });
+  const inSight = shown().scripts;
+  rows = barRows({ scripts: inSight, hidden: scripts.filter((s) => !inSight.includes(s)), typed, preferred });
   active = Math.min(active, Math.max(0, rows.length - 1));
   const open = rows.length > 0 && el('bar').contains(document.activeElement);
   const box = el('suggestions');
-  box.innerHTML = open ? suggestionsHtml({ rows, active, groups, typed }) : '';
+  box.innerHTML = open ? suggestionsHtml({ rows, active, groups, typed, only: scope === 'project' ? project : null }) : '';
   box.classList.toggle('hidden', !open);
   el('board').classList.toggle('dim', open);
   bar().setAttribute('aria-expanded', String(open));
@@ -117,6 +136,7 @@ function openBar(text: string, script: string | null): void {
 /** Does what the row says; a run takes the focus to the terminal, so the bar is ready for the next one. */
 function useRow(row: BarRow | undefined): void {
   if (!row) return bar().focus();
+  if (row.kind === 'widen') return choose('all');
   if (row.kind === 'fill') return openBar(`${row.script.name} ${row.args}`, row.script.id);
   setBar('', null);
   if (row.kind === 'add') openModal({ kind: 'script', id: null, form: newForm({ target: row.line, type: 'command', auto: false }) });
@@ -302,6 +322,7 @@ function toast(kind: 'ok' | 'error', text: string, undo?: string): void {
 const actions: Record<string, (target: HTMLElement) => void> = {
   'add-script': (t) => openModal({ kind: 'script', id: null, form: newForm({ groupId: t.dataset['id'] || null }) }),
   import: () => post({ type: 'import' }),
+  scope: (t) => choose(t.dataset['value'] === 'project' ? 'project' : 'all'),
   'add-group': () => openModal({ kind: 'group', id: null, back: null }),
   'new-group-here': () => modal?.kind === 'script' && openModal({ kind: 'group', id: null, back: modal }),
   'edit-script': (t) => {
@@ -420,6 +441,8 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       groups = m.groups;
       scripts = m.scripts;
       kinds = m.kinds;
+      project = m.project;
+      scope = m.scope;
       loaded = true;
       closeMenu();
       keepFocus(renderBoard);
@@ -471,7 +494,10 @@ el('app').innerHTML = `<header id="top" class="top hidden">
   </div>
   <div id="suggestions" class="suggestions hidden"></div>
 </div>
-<p id="digits" class="digits"></p>
+<div class="shelf">
+  <div id="scope" class="scope" role="group" aria-label="Which scripts to show"></div>
+  <p id="digits" class="digits"></p>
+</div>
 <main id="board"></main>
 <div id="menu" class="menu hidden" role="menu"></div>
 <div id="modal-root"></div>

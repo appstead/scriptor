@@ -1,3 +1,13 @@
+## [0.5.0](https://github.com/appstead/scriptor/compare/scriptor-v0.4.0...scriptor-v0.5.0) (2026-12-24)
+
+### Features
+
+* **run:** reuse the terminal of a finished run ([7563b1f](https://github.com/appstead/scriptor/commit/7563b1ffc91a14a643e0441362a2c29d18812df8))
+
+### Bug Fixes
+
+* **run:** restart a script in its own folder ([3adbc13](https://github.com/appstead/scriptor/commit/3adbc13f89bcf2fa2ee786b27c07e135ce593242))
+
 ## [0.4.0](https://github.com/appstead/scriptor/compare/scriptor-v0.3.1...scriptor-v0.4.0) (2026-12-24)
 
 ### Features

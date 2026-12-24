@@ -9,7 +9,8 @@
 body {
   --fg: var(--vscode-foreground);
   --bg: var(--vscode-editor-background);
-  --muted: var(--vscode-descriptionForeground);
+  /* A little stronger than in VS Code: it also lies on the tint of a key. */
+  --muted: color-mix(in srgb, var(--vscode-descriptionForeground) 72%, var(--fg));
   --ring: var(--vscode-focusBorder, #58b4f5);
   --mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
 
@@ -31,6 +32,8 @@ body {
   --loud-side: #c98a12;
   --ink: #17181b;
   --prompt: var(--loud);
+  /* How much of the colour of a group a small sign or text can have and still be read. */
+  --tint: 100%;
 }
 body.vscode-light, body.vscode-high-contrast-light {
   --face: color-mix(in srgb, #fff 70%, var(--bg));
@@ -43,11 +46,22 @@ body.vscode-light, body.vscode-high-contrast-light {
   --bad: #c0352a;
   --good: #1f7d5a;
   --prompt: #9a6700;
+  --tint: 55%;
 }
-body.vscode-high-contrast, body.vscode-high-contrast-light {
+/* A light high contrast theme has both classes. */
+body.vscode-high-contrast {
   --edge: var(--vscode-contrastBorder, var(--fg));
   --mini-edge: var(--vscode-contrastBorder, var(--fg));
   --muted: var(--fg);
+  --active: var(--vscode-contrastActiveBorder, var(--fg));
+  --ink: #000;
+}
+body.vscode-high-contrast-light {
+  --bad: #8c1a10;
+  --good: #0b5237;
+  --prompt: #6b4700;
+  --tint: 30%;
+  --loud-edge: var(--edge);
 }
 
 * { box-sizing: border-box; }
@@ -166,7 +180,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .row.active { background: color-mix(in srgb, var(--fg) 11%, transparent); }
 .row b { flex: none; max-width: 50%; overflow: hidden; font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .row code { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.row b + code { color: color-mix(in srgb, var(--c) 62%, var(--fg)); }
+.row b + code { color: color-mix(in srgb, color-mix(in srgb, var(--c) var(--tint), var(--fg)) 62%, var(--fg)); }
 .row > i { flex: 1; min-width: max-content; color: var(--muted); font-size: 12.5px; font-style: normal; text-align: right; }
 .row > .i { color: var(--muted); }
 .row > .i:last-child { visibility: hidden; }
@@ -192,7 +206,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .fold { display: flex; align-items: center; gap: 10px; min-width: 0; border-radius: 6px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .count { margin-left: -2px; color: var(--muted); font-size: 12.5px; font-weight: 400; }
 /* The square of the group turns into the arrow that folds it. */
-.fold .i { width: 16px; margin: 0 -3px; color: var(--c); stroke-width: 2.6; }
+.fold .i { width: 16px; margin: 0 -3px; color: color-mix(in srgb, var(--c) var(--tint), var(--fg)); stroke-width: 2.6; }
 .group:not(.folded) .fold:not(:hover):not(:focus-visible) .i, .fold:hover .swatch, .fold:focus-visible .swatch, .folded .swatch { display: none; }
 .folded .fold .i { transform: rotate(-90deg); }
 .names { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
@@ -302,8 +316,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .pick b, .pick small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick b { font-size: 15px; font-weight: 600; line-height: 1.3; }
 .pick small { color: var(--muted); font-size: 11.5px; }
-.tick { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 2px; border: 1px solid var(--mini-edge); border-radius: 6px; color: transparent; }
+.tick { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 2px; border: 1px solid var(--mini-edge); border-radius: 6px; }
 .pick[aria-checked="true"] .tick { border-color: var(--c); background: var(--c); color: var(--ink); }
+.pick[aria-checked="false"] .tick .i, .colour input:not(:checked) + span .i { visibility: hidden; }
 .tick .i { stroke-width: 2.6; }
 .picks + .quiet { margin-top: 14px; }
 .btn.add-found { height: 44px; margin: 30px 0 20px; padding: 0 22px 0 24px; }
@@ -351,8 +366,8 @@ button.chip { gap: 5px; padding-left: 9px; color: var(--muted); }
 .chip input:focus-visible + span, .colour input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 .colour { position: relative; }
-.colour span { display: grid; place-items: center; width: 49px; height: 43px; margin-bottom: 5px; border: 1px solid color-mix(in srgb, #fff 35%, var(--c)); border-radius: 12px; background: var(--c); box-shadow: 0 5px 0 color-mix(in srgb, #000 35%, var(--c)); color: transparent; transition: transform 0.1s, box-shadow 0.1s; }
-.colour input:checked + span { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, #000 35%, var(--c)); color: var(--ink); }
+.colour span { display: grid; place-items: center; width: 49px; height: 43px; margin-bottom: 5px; border: 1px solid color-mix(in srgb, #fff 35%, var(--c)); border-radius: 12px; background: var(--c); box-shadow: 0 5px 0 color-mix(in srgb, #000 35%, var(--c)); color: var(--ink); transition: transform 0.1s, box-shadow 0.1s; }
+.colour input:checked + span { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, #000 35%, var(--c)); }
 .colour .i { width: 20px; height: 20px; stroke-width: 2.8; }
 
 #group-preview p { display: flex; align-items: center; gap: 10px; min-width: 0; padding-right: 30px; font-size: 14px; }
@@ -384,6 +399,33 @@ body.vscode-light .undo { color: var(--loud); }
 body.vscode-light .toast { background: #26272b; color: #eeeef0; }
 body.vscode-light .toast .i { color: #6fd6b0; }
 body.vscode-light .toast.error .i { color: #ff8a7f; }
+
+/* ---------- high contrast ---------- */
+
+/* What is chosen has a line around it, not only a tint, as everywhere in these themes. */
+.vscode-high-contrast .row.active, .vscode-high-contrast .menu button:hover, .vscode-high-contrast .menu button:focus { outline: 2px solid var(--active); outline-offset: -2px; }
+.vscode-high-contrast .chip input:checked + span, .vscode-high-contrast .colour input:checked + span { border-color: var(--active); outline: 1px solid var(--active); }
+.vscode-high-contrast .chip input:focus-visible + span, .vscode-high-contrast .colour input:focus-visible + span { outline: 3px solid var(--ring); }
+.vscode-high-contrast .pick[aria-checked="true"], .vscode-high-contrast .tick { border-color: var(--edge); }
+.vscode-high-contrast .pick:hover, .vscode-high-contrast .key:has(.press):hover .cap { border-color: var(--active); }
+.vscode-high-contrast .colour span, .vscode-high-contrast .key.live:has(.press) .cap { border-color: var(--edge); }
+.vscode-high-contrast .live .face code, .vscode-high-contrast .live .face p { color: var(--ink); }
+.vscode-high-contrast .live .tools .icon-btn, .vscode-high-contrast .live .small-btn { border-color: var(--ink); }
+.vscode-high-contrast .key.missing { background: color-mix(in srgb, var(--fg) 42%, var(--bg)); }
+.vscode-high-contrast .toast { border: 1px solid var(--edge); background: var(--bg); color: var(--fg); }
+.vscode-high-contrast .toast .i { color: var(--good); }
+.vscode-high-contrast .toast.error .i { color: var(--bad); }
+.vscode-high-contrast .undo { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
+/* Nothing fades: a button that cannot be used, or does not run what is typed, loses its colour. */
+.vscode-high-contrast #board.dim { opacity: 1; }
+.vscode-high-contrast .btn:disabled, .vscode-high-contrast .bar.unknown .btn.loud { border: 1px dashed var(--edge); background: var(--bg); box-shadow: none; color: var(--fg); opacity: 1; }
+
+/* The system may put its own few colours over every page: only what is there to show a colour keeps it. */
+@media (forced-colors: active) {
+  .swatch, .mini, .lamp, .colour span { forced-color-adjust: none; }
+  .lamp { background: CanvasText; }
+  .scope button[aria-pressed="false"] { border-color: Canvas; }
+}
 
 @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
 

@@ -8,6 +8,7 @@ scripts/**
 vsix/**
 *.vsix
 test/**
+docs/**
 dist/test/**
 **/*.ts
 **/*.map

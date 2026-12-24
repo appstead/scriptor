@@ -124,7 +124,7 @@
 **Проблема.** `typescript.md` вимагає тих самих типів, що й `engines.vscode` (1.85), але `^1.85.0` встановив 1.140. Компілятор пропустить API, якого в користувача немає.
 
 **Що робимо**
-- [ ] `package.json`: `"@types/vscode": "~1.85.0"`, `npm install`, виправити те, що перестане компілюватися.
+- [x] `package.json`: `"@types/vscode": "~1.85.0"`, `npm install`, виправити те, що перестане компілюватися.
 
 **Коміт:** `chore: pin the vscode types to the engine`
 

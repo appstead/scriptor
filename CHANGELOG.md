@@ -1,3 +1,20 @@
+## [0.3.0](https://github.com/appstead/scriptor/compare/scriptor-v0.2.0...scriptor-v0.3.0) (2026-12-24)
+
+### Features
+
+* **dashboard:** make every script a key and add the run bar ([920bddc](https://github.com/appstead/scriptor/commit/920bddc3311efac4ad8f0f3e9e0e95b1fbc93542))
+* **dashboard:** offer the scripts of the project when there are none ([e7cf1fd](https://github.com/appstead/scriptor/commit/e7cf1fdcf339db605930ec5ce82a80e4cc11fba9))
+* **dashboard:** press the first nine keys with 1-9 ([9fd27b8](https://github.com/appstead/scriptor/commit/9fd27b8f8a40eac9582c1d9d859b0e695bc8ee17))
+* draw the icon as a key ([a9305e2](https://github.com/appstead/scriptor/commit/a9305e23fb4e425a51bf4a1aa7148e518e5af045))
+* **library:** bring back a removed script or group with Undo ([9fb5396](https://github.com/appstead/scriptor/commit/9fb5396eef191e834a90fce8a08ace76e83186b1))
+* **library:** show only the scripts of the open project ([a77fd2e](https://github.com/appstead/scriptor/commit/a77fd2e898dcc63f158f61105c02c800419f4ba1))
+* **run:** show how a script runs, stop and restart it ([2dd9dc1](https://github.com/appstead/scriptor/commit/2dd9dc175665967852da972a92f022ff1572d177))
+* **tree:** show scripts in the color of their group ([bb78ed1](https://github.com/appstead/scriptor/commit/bb78ed110b924998cea96837d91e0bd8862d0ca1))
+
+### Bug Fixes
+
+* **dashboard:** make it readable in high contrast themes ([923909e](https://github.com/appstead/scriptor/commit/923909eca360db4aa209b66ce8cf524530a8b88c))
+
 ## [0.2.0](https://github.com/appstead/scriptor/compare/scriptor-v0.1.1...scriptor-v0.2.0) (2026-12-24)
 
 ### Features

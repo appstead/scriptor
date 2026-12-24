@@ -2,7 +2,7 @@
   "name": "scriptor",
   "displayName": "Scriptor: Script & Command Runner",
   "description": "Run your scripts and commands with a click, with any arguments. Keep .sh, .js, .py and npm scripts in groups, import them from package.json or a Makefile, and run each one in a terminal.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "bondevn",
   "license": "MIT",
   "author": "Yurii Bondar",

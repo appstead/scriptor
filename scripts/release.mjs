@@ -263,6 +263,7 @@ async function main() {
   console.log(`\nRecorded ${p.tag} (a chore(release) commit and a tag). Next:`);
   console.log('  git push --follow-tags        # the release commit and its tag');
   console.log(`  npx vsce publish --packagePath ${path.relative(ROOT, vsix)}`);
+  console.log(`  npx ovsx publish ${path.relative(ROOT, vsix)}        # Open VSX, needs OVSX_PAT`);
 }
 
 main().catch((e) => {

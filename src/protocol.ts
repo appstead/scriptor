@@ -1,7 +1,7 @@
 import { HUES } from './core/types';
 import type { RunState } from './core/runs';
 import type { ScopeName } from './core/scope';
-import type { GroupDraft, Hue, ScriptDraft, ScriptType } from './core/types';
+import type { GroupDraft, Hue, Offer, ScriptDraft, ScriptType } from './core/types';
 
 export interface GroupView {
   id: string;
@@ -41,6 +41,9 @@ export interface RunView {
   open: boolean;
 }
 
+/** A script found in the open project; the usual ones are ticked. */
+export type OfferView = Offer & { usual: boolean };
+
 /** What Scriptor knows about a file extension. */
 export interface KindView {
   label: string;
@@ -52,6 +55,11 @@ export type ClientMessage =
   | { type: 'ready' }
   | { type: 'scope'; scope: ScopeName }
   | { type: 'import' }
+  | { type: 'importFolder' }
+  /** Asks for what the open project has to run: `found` is the answer. */
+  | { type: 'look' }
+  /** Adds what was found to the group of the project. */
+  | { type: 'addFound'; drafts: ScriptDraft[] }
   /** `args` are for this run only; null runs with the default ones. */
   | { type: 'run'; id: string; args: string | null }
   /** Runs with the default arguments, and `value` for what they ask for as `name`. */
@@ -78,6 +86,8 @@ export type HostMessage =
   | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName }
   /** Apart from `state`: a run changes often, and the library does not have to be read and checked for it. */
   | { type: 'runs'; runs: RunView[] }
+  /** `offers` is null when the project is not trusted: then nobody looked. */
+  | { type: 'found'; offers: OfferView[] | null }
   | { type: 'picked'; target: 'file' | 'folder'; path: string }
   | { type: 'addScript'; groupId: string | null }
   | { type: 'addGroup' }
@@ -125,6 +135,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   switch (raw['type']) {
     case 'ready':
     case 'import':
+    case 'importFolder':
+    case 'look':
       return { type: raw['type'] };
     case 'scope':
       return raw['scope'] === 'project' || raw['scope'] === 'all' ? { type: 'scope', scope: raw['scope'] } : null;
@@ -159,6 +171,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'saveScript': {
       const draft = scriptDraft(raw['draft']);
       return draft && { type: 'saveScript', draft };
+    }
+    case 'addFound': {
+      const drafts = Array.isArray(raw['drafts']) ? raw['drafts'].map(scriptDraft).filter((d) => d !== null) : [];
+      return drafts.length ? { type: 'addFound', drafts } : null;
     }
     case 'saveGroup': {
       const draft = groupDraft(raw['draft']);

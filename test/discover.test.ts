@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftsFrom } from '../src/core/discover';
+import { draftsFrom, offersFrom, usualFirst } from '../src/core/discover';
+import { addScripts, draftOf, emptyLibrary } from '../src/core/library';
 
 const pkg = (manifest: unknown, lock: string | null = null) => ({ file: '/app/package.json', text: typeof manifest === 'string' ? manifest : JSON.stringify(manifest), lock });
 const make = (text: string) => draftsFrom({ file: '/app/Makefile', text, lock: null }).map((d) => d.command);
@@ -39,4 +40,25 @@ test('a Makefile offers its targets, not its variables, patterns and files', () 
 test('a script file offers itself, other files nothing', () => {
   assert.equal(draftsFrom({ file: '/app/scripts/seed.py', text: '', lock: null })[0]?.path, '/app/scripts/seed.py');
   assert.deepEqual(draftsFrom({ file: '/app/scripts/types.d.ts', text: '', lock: null }), []);
+});
+
+const sources = [pkg({ scripts: { zip: 'x', test: 'x', dev: 'x' } }), { ...pkg({ scripts: { dev: 'x', lint: 'x' } }), file: '/app/web/package.json' }, { file: '/app/Makefile', text: 'up:\n', lock: null }, { file: '/app/scripts/deploy.py', text: '', lock: null }];
+
+test('offersFrom says where each script is from, and leaves out what the library has', () => {
+  const library = addScripts(emptyLibrary(), [draftOf({ type: 'command', command: 'npm run zip', cwd: '/app' })]);
+  assert.deepEqual(offersFrom(sources, { root: '/app', library }).map(({ draft, source }) => [draft.name || draft.command || draft.path, source]), [
+    ['test', 'package.json'],
+    ['dev', 'package.json'],
+    ['web: dev', 'web/package.json'],
+    ['web: lint', 'web/package.json'],
+    ['make up', 'Makefile'],
+    ['/app/scripts/deploy.py', 'scripts'],
+  ]);
+});
+
+test('usualFirst puts the first script of each usual name before the others', () => {
+  const ranked = usualFirst(offersFrom(sources, { root: '/app', library: emptyLibrary() }));
+  assert.deepEqual(ranked.filter((o) => o.usual).map(({ draft }) => draft.name || draft.command || draft.path), ['dev', 'test', 'web: lint', 'make up', '/app/scripts/deploy.py']);
+  assert.deepEqual(ranked.filter((o) => !o.usual).map(({ draft }) => draft.name), ['zip', 'web: dev']);
+  assert.deepEqual(usualFirst([]), []);
 });

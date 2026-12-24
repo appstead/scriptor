@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import * as os from 'os';
 import { KNOWN_EXTENSIONS, expandHome, kindOf } from './core/command';
+import { usualFirst } from './core/discover';
 import { saveGroup, saveScript, validateGroup, validateScript } from './core/library';
 import type { GroupId, ScriptId } from './core/types';
 import { parseClientMessage } from './protocol';
@@ -71,7 +72,8 @@ export class DashboardPanel {
       }),
       this.store.onDidChange(() => void this.sendState()),
       this.scope.onDidChange(() => void this.sendState()),
-      this.runs.onDidChange(() => this.sendRuns())
+      this.runs.onDidChange(() => this.sendRuns()),
+      vscode.workspace.onDidGrantWorkspaceTrust(() => void this.look())
     );
   }
 
@@ -93,6 +95,11 @@ export class DashboardPanel {
   private sendRuns(): void {
     // Nothing is lost before the page is up: it is sent all of them then.
     if (this.ready) this.post({ type: 'runs', runs: this.runs.allShown() });
+  }
+
+  private async look(): Promise<void> {
+    const offers = await this.actions.look();
+    this.post({ type: 'found', offers: offers && usualFirst(offers) });
   }
 
   private async sendState(): Promise<void> {
@@ -137,6 +144,12 @@ export class DashboardPanel {
         return this.actions.forgetArgs(message.id as ScriptId, message.args);
       case 'import':
         return this.actions.importProject();
+      case 'importFolder':
+        return this.actions.importFolder();
+      case 'look':
+        return this.look();
+      case 'addFound':
+        return this.actions.addFound(message.drafts);
       case 'runGroup':
         return this.actions.runGroup(message.id as GroupId);
       case 'stop':

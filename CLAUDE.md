@@ -21,7 +21,7 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
 | `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `project.ts` (whether a script is of the open project), `scope.ts` (what is shown of the library), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run) |
 | `media/app.ts` | the dashboard page: its state, the events, the messages |
-| `media/keys.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, the run bar, the dialogs, what they share |
+| `media/keys.ts`, `media/start.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, what is there without any keys, the run bar, the dialogs, what they share |
 | `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
 | `media/tree/` | the icons of the *Scripts* view, one for each hue |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
@@ -34,6 +34,8 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 **What is in sight.** `Scope` narrows the view, the dashboard and what is done to a group: nothing that is hidden is run or stopped with its group. The library itself and the quick picks of single scripts stay whole. All is shown until the user chooses.
 
 **The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
+
+**The first scripts.** A board with nothing on it asks the host to `look`, once, and gets what the project has to run (`found`). That is the only search nobody asked for: not at activation, not in a folder that is not trusted, and it adds nothing by itself.
 
 **The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `placeholders.ts`, `runLine.ts`, `scope.ts`, `types.ts`), and with the `.js` extension.
 

@@ -283,14 +283,32 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 
 /* ---------- empty ---------- */
 
-.empty { display: flex; flex-direction: column; align-items: center; max-width: 560px; margin: 9vh auto 0; text-align: center; }
-.empty h2 { margin-top: 48px; font-size: 26px; font-weight: 700; letter-spacing: -0.015em; }
-.empty p { margin-top: 10px; color: var(--muted); font-size: 14.5px; }
+.empty { display: flex; flex-direction: column; align-items: center; max-width: 794px; margin: 9vh auto 0; text-align: center; }
+.art + h2 { margin-top: 48px; }
+.empty h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.015em; }
+.empty p { max-width: 560px; margin-top: 10px; color: var(--muted); font-size: 14.5px; }
+.empty p code { white-space: nowrap; }
 .empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 28px; }
 .art { display: flex; align-items: center; }
 .art span { display: grid; place-items: center; width: 76px; height: 72px; border: 1px solid var(--edge); border-radius: 16px; background: var(--face); box-shadow: 0 8px 0 var(--side); color: var(--muted); font-size: 14px; font-weight: 600; }
 .art span:nth-child(2) { z-index: 1; width: 96px; height: 100px; margin: -14px -4px 0; border-color: var(--loud-edge); border-radius: 22px; background: var(--loud); box-shadow: 0 12px 0 var(--loud-side), 0 28px 34px -8px rgba(0, 0, 0, 0.4); color: var(--ink); }
 .art .i { width: 52px; height: 52px; }
+
+/* What was found in the project: a key that is ticked has the colour of the group it goes to. */
+.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; width: 100%; margin-top: 30px; }
+.pick { display: flex; align-items: flex-start; gap: 10px; flex: 0 1 254px; min-width: 0; height: 78px; margin-bottom: 6px; padding: 10px 14px 0 15px; border: 1px solid var(--edge); border-radius: 14px; background: var(--face); box-shadow: 0 6px 0 var(--side); text-align: left; transition: background 0.12s, border-color 0.12s; }
+.pick:hover { border-color: color-mix(in srgb, var(--c) 50%, var(--edge)); }
+.pick[aria-checked="true"] { border-color: color-mix(in srgb, var(--c) 60%, var(--edge)); background: color-mix(in srgb, var(--c) 16%, var(--face)); box-shadow: 0 6px 0 color-mix(in srgb, #000 var(--dim), var(--c)); }
+.pick b, .pick small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick b { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.pick small { color: var(--muted); font-size: 11.5px; }
+.tick { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 2px; border: 1px solid var(--mini-edge); border-radius: 6px; color: transparent; }
+.pick[aria-checked="true"] .tick { border-color: var(--c); background: var(--c); color: var(--ink); }
+.tick .i { stroke-width: 2.6; }
+.picks + .quiet { margin-top: 14px; }
+.btn.add-found { height: 44px; margin: 30px 0 20px; padding: 0 22px 0 24px; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.add-found ~ .empty-actions { margin-top: 12px; }
 
 /* ---------- dialogs ---------- */
 

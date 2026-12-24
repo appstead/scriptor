@@ -124,6 +124,12 @@ export const addScripts = (lib: Library, drafts: readonly ScriptDraft[], makeId:
 /** The group scripts are added to: one there is, one to make, or none. */
 export type GroupChoice = { id: string } | { newName: string } | null;
 
+/** The group with this name, or a new one. */
+export function groupNamed(lib: Library, name: string): GroupChoice {
+  const same = lib.groups.find((g) => g.name === name);
+  return same ? { id: same.id } : { newName: name };
+}
+
 export interface Imports {
   drafts: readonly ScriptDraft[];
   group: GroupChoice;

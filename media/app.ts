@@ -4,13 +4,15 @@
 import { onlyShown } from '../src/core/scope.js';
 import type { ScopeName, Shelf } from '../src/core/scope.js';
 import { HUES } from '../src/core/types.js';
-import type { ClientMessage, GroupView, HostMessage, KindView, RunView, ScriptView } from '../src/protocol.js';
+import type { Hue } from '../src/core/types.js';
+import type { ClientMessage, GroupView, HostMessage, KindView, OfferView, RunView, ScriptView } from '../src/protocol.js';
 import { defaultName, formOf, groupDialogHtml, hintHtml, newForm, previewKeyHtml, scriptDialogHtml, typeOf } from './dialogs.js';
 import type { ScriptForm } from './dialogs.js';
 import { button, esc, icon, lasted } from './html.js';
-import { boardHtml, digitsOf, emptyHtml, emptyProjectHtml, hueClass, menuHtml, scopeHtml } from './keys.js';
+import { boardHtml, digitsOf, hueClass, menuHtml, scopeHtml } from './keys.js';
 import { barRows, suggestionsHtml } from './runBar.js';
 import type { BarRow } from './runBar.js';
+import { startHtml } from './start.js';
 
 type Modal =
   | { kind: 'script'; id: string | null; form: ScriptForm }
@@ -28,6 +30,13 @@ let scope: ScopeName = 'all';
 let runs: ReadonlyMap<string, RunView> = new Map();
 let loaded = false;
 const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
+
+/** The project the scripts were looked for in; null while the board has something to show. */
+let soughtIn: string | null = null;
+let found: OfferView[] | 'looking' | null = null;
+/** Those to add, by their place in `found`. */
+let ticked: ReadonlySet<number> = new Set();
+let wholeFound = false;
 
 let modal: Modal | null = null;
 /** What had the focus when the dialog or the menu was opened; it gets it back. */
@@ -78,6 +87,21 @@ function giveFocusBack(): void {
 /** What the chosen tab has. */
 const shown = (): Shelf<GroupView, ScriptView> => onlyShown({ groups, scripts }, (s) => scope === 'all' || s.here);
 
+/** Has the project searched when the board has nothing to show; once, until there is something and it is gone again. */
+function seek(): void {
+  const { groups: some, scripts: any } = shown();
+  const place = some.length || any.length ? null : project;
+  if (place === soughtIn) return;
+  soughtIn = place;
+  if (place === null) return;
+  found = 'looking';
+  ticked = new Set();
+  wholeFound = false;
+  post({ type: 'look' });
+}
+
+const groupHue = (): Hue => groups.find((g) => g.name === project)?.hue ?? HUES[groups.length % HUES.length] ?? 'violet';
+
 function renderBoard(): void {
   if (!loaded) return;
   const empty = !scripts.length && !groups.length;
@@ -87,8 +111,8 @@ function renderBoard(): void {
   const board = { ...shown(), runs, collapsed };
   const digits = digitsOf(board).size;
   el('digits').textContent = digits ? `Press ${digits > 1 ? `1–${digits}` : '1'} to run` : '';
-  const bare = project !== null && !board.groups.length && !board.scripts.length;
-  el('board').innerHTML = empty ? emptyHtml() : bare ? emptyProjectHtml(project ?? '') : boardHtml(board);
+  const bare = !board.groups.length && !board.scripts.length;
+  el('board').innerHTML = bare ? startHtml({ project, found, ticked, whole: wholeFound, hue: groupHue(), kinds, others: !empty }) : boardHtml(board);
 }
 
 /** Shows the other tab at once: the state that says so comes a moment later. */
@@ -96,6 +120,7 @@ function choose(next: ScopeName): void {
   scope = next;
   post({ type: 'scope', scope });
   active = 0;
+  seek();
   keepFocus(renderBoard);
   renderBar();
 }
@@ -322,6 +347,17 @@ function toast(kind: 'ok' | 'error', text: string, undo?: string): void {
 const actions: Record<string, (target: HTMLElement) => void> = {
   'add-script': (t) => openModal({ kind: 'script', id: null, form: newForm({ groupId: t.dataset['id'] || null }) }),
   import: () => post({ type: 'import' }),
+  'import-folder': () => post({ type: 'importFolder' }),
+  tick: (t) => {
+    const i = Number(t.dataset['id']);
+    ticked = new Set(ticked.has(i) ? [...ticked].filter((other) => other !== i) : [...ticked, i]);
+    keepFocus(renderBoard);
+  },
+  'show-found': () => {
+    wholeFound = true;
+    renderBoard();
+  },
+  'add-found': () => Array.isArray(found) && post({ type: 'addFound', drafts: found.filter((_, i) => ticked.has(i)).map(({ draft }) => draft) }),
   scope: (t) => choose(t.dataset['value'] === 'project' ? 'project' : 'all'),
   'add-group': () => openModal({ kind: 'group', id: null, back: null }),
   'new-group-here': () => modal?.kind === 'script' && openModal({ kind: 'group', id: null, back: modal }),
@@ -445,6 +481,7 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       scope = m.scope;
       loaded = true;
       closeMenu();
+      seek();
       keepFocus(renderBoard);
       renderBar();
       // The group whose dialog is open was removed.
@@ -452,6 +489,11 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       return;
     case 'runs':
       runs = new Map(m.runs.map((run) => [run.id, run]));
+      keepFocus(renderBoard);
+      return;
+    case 'found':
+      found = m.offers;
+      ticked = new Set(m.offers?.flatMap(({ usual }, i) => (usual ? [i] : [])));
       keepFocus(renderBoard);
       return;
     case 'picked':

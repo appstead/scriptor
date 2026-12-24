@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { isKnownFile } from './command';
-import { draftOf } from './library';
-import type { ScriptDraft } from './types';
+import { draftOf, findSame } from './library';
+import type { Library, Offer, ScriptDraft } from './types';
 
 /** The lock file of each package manager, and the one that is used without any. */
 const LOCKS: readonly (readonly [file: string, manager: string])[] = [
@@ -75,4 +75,29 @@ export function draftsFrom(source: Source): ScriptDraft[] {
   if (name === 'package.json') return packageScripts(source);
   if (MAKEFILES.includes(name)) return makeTargets(source);
   return isKnownFile(source.file) ? [draftOf({ path: source.file })] : [];
+}
+
+/** What the sources offer to run that the library does not have, in their order. */
+export const offersFrom = (sources: readonly Source[], { root, library }: { root: string; library: Library }): Offer[] =>
+  sources.flatMap((source) =>
+    draftsFrom(source)
+      .filter((draft) => !findSame(library, draft))
+      .map((draft) => ({ draft: withPlace(draft, root), source: path.relative(root, draft.type === 'file' ? path.dirname(source.file) : source.file) || path.basename(root) }))
+  );
+
+/** A command of a package below the root says in its name which one it is: `web: dev`. */
+function withPlace(draft: ScriptDraft, root: string): ScriptDraft {
+  return draft.type === 'file' || draft.cwd === root ? draft : { ...draft, name: `${path.basename(draft.cwd)}: ${draft.name || draft.command}` };
+}
+
+/** What people run every day, whatever the project, in the order they are shown. */
+const USUAL: readonly string[] = ['dev', 'start', 'serve', 'build', 'test', 'lint', 'up', 'deploy'];
+
+/** `dev` for the script `dev`, for `web: dev`, for `make dev` and for `dev.sh`. */
+const plainName = ({ type, path: file, name, command }: ScriptDraft): string => (type === 'file' ? path.parse(file).name : (name || command).split(/[: ]+/).at(-1) ?? '');
+
+/** The usual ones first, one of each name: they are ticked for a user who has no scripts yet. */
+export function usualFirst(offers: readonly Offer[]): (Offer & { usual: boolean })[] {
+  const usual = USUAL.flatMap((name) => offers.find(({ draft }) => plainName(draft) === name) ?? []);
+  return [...usual.map((o) => ({ ...o, usual: true })), ...offers.filter((o) => !usual.includes(o)).map((o) => ({ ...o, usual: false }))];
 }

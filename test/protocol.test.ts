@@ -30,6 +30,13 @@ test('parseClientMessage narrows a script draft and drops a malformed one', () =
   assert.equal(parseClientMessage({ type: 'saveScript', draft: noCommand }), null);
 });
 
+test('parseClientMessage takes the usable ones of what was found', () => {
+  const draft = { id: null, type: 'command', name: 'dev', path: '', command: 'npm run dev', description: 'vite', groupId: null, interpreter: '', args: '', cwd: '/app' };
+  assert.deepEqual(parseClientMessage({ type: 'addFound', drafts: [draft, { ...draft, cwd: 1 }, null] }), { type: 'addFound', drafts: [draft] });
+  for (const drafts of [undefined, [], 'x', [null]]) assert.equal(parseClientMessage({ type: 'addFound', drafts }), null);
+  assert.deepEqual(parseClientMessage({ type: 'look' }), { type: 'look' });
+});
+
 test('parseClientMessage only takes a known hue for a group', () => {
   assert.deepEqual(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } }), { type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } });
   assert.equal(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'red' } }), null);

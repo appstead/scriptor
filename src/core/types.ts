@@ -55,6 +55,13 @@ export interface ScriptDraft {
   cwd: string;
 }
 
+/** A script that can be added, and where it was found. */
+export interface Offer {
+  draft: ScriptDraft;
+  /** The file it was read from, or the folder of a script file; from the root of the project. */
+  source: string;
+}
+
 export interface GroupDraft {
   id: string | null;
   name: string;

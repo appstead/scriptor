@@ -17,6 +17,7 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 
   *Default arguments* are added to every plain run. Choose a group if you want one, or make a new one right there.
 - **From the Explorer**: right-click a script file, or its editor tab, and choose *Add to Scriptor* or *Run in Scriptor*. The second runs the file without adding it; a file you have already added runs with its own interpreter and arguments. Several selected files work too.
+- **First time in a project**: when Scriptor has nothing to show, it looks for scripts in the open project and offers what it finds, with the usual ones (`dev`, `build`, `test` and the like) already ticked. *Add* puts them into a group with the name of the project. It only looks in a folder you trust, and runs nothing.
 - **Import**: *Import from Project…* finds what the open project has to run: the scripts of every `package.json` (with npm, pnpm, yarn or bun, by the lock file), the targets of a `Makefile`, and the script files in `scripts`, `script`, `bin` and `tools`. Tick what you want and choose a group. *Import from Folder…* does the same for any one folder, e.g. `~/bin`; it is on the right-click menu of folders too.
 - **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal. *Remove group* is in its dialog.
 - **Run**: opens a terminal named after the script, in the script's folder (or the command's folder), and types the command. Each run is a new terminal, so a running server is never interrupted.

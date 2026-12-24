@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, undoRemoval, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, undoRemoval, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', ...extra });
@@ -146,4 +146,10 @@ test('importScripts puts the scripts in a new group, one there is, or none', () 
   lib = importScripts(lib, { drafts: drafts('/b.sh'), group: { id: group.id } }, ids);
   lib = importScripts(lib, { drafts: drafts('/c.sh'), group: null }, ids);
   assert.deepEqual([lib.groups.length, ...lib.scripts.map((s) => s.groupId)], [1, group.id, group.id, null]);
+});
+
+test('groupNamed takes the group that is there, else a new one', () => {
+  const lib = saveGroup(parseLibrary({}), { id: null, name: 'app', hue: 'blue' }, () => 'g');
+  assert.deepEqual(groupNamed(lib, 'app'), { id: 'g' });
+  assert.deepEqual(groupNamed(lib, 'web'), { newName: 'web' });
 });

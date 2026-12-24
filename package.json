@@ -87,12 +87,12 @@
     "viewsWelcome": [
       {
         "view": "scriptor.scripts",
-        "contents": "Keep your scripts in one place and run any of them in a terminal with a click. Shell, Node, Python and more.\n[$(add) Add Script](command:scriptor.addScript)\n[$(cloud-download) Import from Project](command:scriptor.importProject)\n[$(new-folder) New Group](command:scriptor.addGroup)\n[$(rocket) Open Scriptor](command:scriptor.open)",
+        "contents": "Your scripts will live here, each one a click away.\n[$(search) Find My Scripts](command:scriptor.open)\n[$(add) Add Script](command:scriptor.addScript)\nOr right-click any script file and choose Add to Scriptor.",
         "when": "scriptor.scope != project"
       },
       {
         "view": "scriptor.scripts",
-        "contents": "Nothing from this project yet. Your other scripts are under All projects.\n[$(cloud-download) Import from Project](command:scriptor.importProject)\n[$(add) Add Script](command:scriptor.addScript)\n[Show All Projects](command:scriptor.showAll)",
+        "contents": "Nothing from this project yet. Your other scripts are under All projects.\n[$(search) Find Scripts Here](command:scriptor.open)\n[$(add) Add Script](command:scriptor.addScript)\n[Show All Projects](command:scriptor.showAll)",
         "when": "scriptor.scope == project"
       }
     ],

@@ -4,7 +4,7 @@ import type { InputRequest } from '../src/core/placeholders.js';
 import type { ScopeName } from '../src/core/scope.js';
 import type { Hue } from '../src/core/types.js';
 import type { GroupView, RunView, ScriptView } from '../src/protocol.js';
-import { ago, basename, button, esc, icon, iconButton, lasted } from './html.js';
+import { ago, basename, esc, icon, iconButton, lasted } from './html.js';
 import type { IconName } from './html.js';
 
 /** A key that is held down. */
@@ -150,33 +150,12 @@ export function boardHtml(board: BoardOptions): string {
   ].join('');
 }
 
-export const emptyHtml = (): string => `<div class="empty">
-  <div class="art" aria-hidden="true"><span>dev</span><span>${icon('play')}</span><span>test</span></div>
-  <h2>Your scripts, one press away</h2>
-  <p>Add a script file or a command like <code>npm run dev</code>, and run it in a terminal as if you had typed it yourself.</p>
-  <div class="empty-actions">
-    ${button({ action: 'add-script', label: 'Add script', icon: 'plus', loud: true })}
-    ${button({ action: 'import', label: 'Import from project', icon: 'import' })}
-    ${button({ action: 'add-group', label: 'New group', icon: 'folder' })}
-  </div>
-</div>`;
-
 /** The choice between the open project and everything; none without a project. */
 export function scopeHtml(project: string | null, scope: ScopeName): string {
   const tab = (name: ScopeName, label: string, title: string): string =>
     `<button data-action="scope" data-value="${name}" aria-pressed="${name === scope}" title="${esc(title)}">${esc(label)}</button>`;
   return project === null ? '' : tab('project', project, `Only the scripts in the folder of ${project}`) + tab('all', 'All projects', 'Every script there is');
 }
-
-/** The board of a project that has nothing in Scriptor, while other projects have. */
-export const emptyProjectHtml = (project: string): string => `<div class="empty">
-  <h2>Nothing from ${esc(project)} yet</h2>
-  <p>Your other scripts are under All projects. Bring in what this one has to run, or add a script yourself.</p>
-  <div class="empty-actions">
-    ${button({ action: 'import', label: 'Import from project', icon: 'import', loud: true })}
-    ${button({ action: 'add-script', label: 'Add script', icon: 'plus' })}
-  </div>
-</div>`;
 
 export function menuHtml(s: ScriptView, run: RunView | undefined): string {
   const item = (action: string, name: IconName, label: string, note = ''): string =>

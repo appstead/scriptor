@@ -3,11 +3,13 @@ import * as os from 'os';
 import * as path from 'path';
 import { askArgs } from './argsPicker';
 import { buildCommand, locationOf, quote, shellKind, workDirOf } from './core/command';
-import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, importScripts, markRun, rememberArgs, removeGroup, removeScript, undoRemoval } from './core/library';
+import { offersFrom } from './core/discover';
+import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, rememberArgs, removeGroup, removeScript, undoRemoval, validateScript } from './core/library';
 import type { Imports } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
-import type { Group, GroupId, Library, Script, ScriptId } from './core/types';
+import type { Group, GroupId, Library, Offer, Script, ScriptDraft, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
+import { projectSources } from './discover';
 import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
 import type { Runs } from './runs';
@@ -107,6 +109,20 @@ export class Actions {
   async importFolder(folder?: string): Promise<void> {
     const from = folder ?? (await this.pick('folder', ''));
     if (from) await this.importFrom(from);
+  }
+
+  /** What the open project has to run and the library does not have; null when the project is not trusted. */
+  async look(): Promise<Offer[] | null> {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!vscode.workspace.isTrusted) return null;
+    return root === undefined ? [] : offersFrom(await projectSources(), { root, library: this.store.get() });
+  }
+
+  /** Adds what was found in the open project to the group that has its name. */
+  async addFound(drafts: readonly ScriptDraft[]): Promise<void> {
+    const valid = drafts.filter((draft) => validateScript(draft) === null);
+    const { project } = this.scope;
+    await this.store.update((lib) => importScripts(lib, { drafts: valid, group: project === null ? null : groupNamed(lib, project) }));
   }
 
   private async importFrom(folder: string | undefined): Promise<void> {

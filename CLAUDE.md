@@ -17,20 +17,25 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/tree.ts` | `ScriptTree`: the *Scripts* view |
 | `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
-| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run) |
-| `media/app.ts`, `media/app.css` | the dashboard page; `media/globals.d.ts` brings it the types of `src/` |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run) |
+| `media/app.ts` | the dashboard page: its state, the events, the messages |
+| `media/keys.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, the run bar, the dialogs, what they share |
+| `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
+| `media/tree/` | the icons of the *Scripts* view, one for each hue |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
 
-**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written, and the arguments of the run (the script's own, or those asked for by `runWithArgs`) go after it, unquoted. Only the placeholders of `placeholders.ts` are replaced; they all have a prefix, because `${file}` belongs to the shell. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table, its extension in the Explorer menus of `package.json` (a test compares them) and a test.
+**How a script is run.** `buildCommand` makes the line, and `Actions.run` types it into a new terminal: a run is what the user would have typed, never a child process of the extension. A command goes in exactly as written, and the arguments of the run (the script's own, those asked for by `runWithArgs`, or those typed into the run bar) go after it, unquoted. Only the placeholders of `placeholders.ts` are replaced; they all have a prefix, because `${file}` belongs to the shell. For a file only its path is quoted, for the terminal's shell (`shellKind`: posix, PowerShell, cmd); the interpreter and arguments are the user's own text and are left alone. A new file type is one row in `KINDS`, one in the README table, its extension in the Explorer menus of `package.json` (a test compares them) and a test.
 
 **The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
 
-**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css` and the script with the nonce: no inline styles or handlers. Files on disk are never changed or deleted; removing a script only takes it out of the library.
+**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `placeholders.ts`, `runLine.ts`, `types.ts`), and with the `.js` extension.
+
+**The look.** A script is a key, and its edge has the colour of the group; yellow is only for the one main action of a screen. Surfaces and text come from the theme of VS Code. The hues are in `media/app.css` and, for the view, in `media/tree/`: change both. Files on disk are never changed or deleted; removing a script only takes it out of the library.
 
 ## Build
 
-Node 22.14 or newer. `npm ci`, then `npm run build | typecheck | lint | test`. TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the dashboard (`dist/media/app.js`). `npm test` builds, then runs `node --test dist/test/*.test.js`. F5 runs the extension in a development window (build first).
+Node 22.14 or newer. `npm ci`, then `npm run build | typecheck | lint | test`. TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the dashboard (`dist/webview/media/app.js`). `npm test` builds, then runs `node --test dist/test/*.test.js`. F5 runs the extension in a development window (build first).
 
 A new file in the root ends up in the `.vsix` unless `.vscodeignore` lists it.
 

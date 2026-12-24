@@ -31,7 +31,7 @@ const NAME = 'scriptor';
 const TAG_PREFIX = `${NAME}-v`;
 const CHANGELOG = 'CHANGELOG.md';
 /** What the dashboard loads: the .vsix must hold it besides the main script, icon and readme. */
-const DASHBOARD = ['media/app.css', 'dist/media/app.js'];
+const DASHBOARD = ['media/app.css', 'dist/webview/media/app.js'];
 /** The files a release writes. */
 const RELEASE_FILES = ['package.json', 'package-lock.json', CHANGELOG];
 /** The rules of release.config.cjs: the same preset for the version and for the notes. */

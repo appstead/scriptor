@@ -1,4 +1,3 @@
-import { needsDashes } from './command';
 import type { Script } from './types';
 
 export interface ArgsChoice {
@@ -13,6 +12,9 @@ export interface ArgsChoicesOptions {
   /** What is in the field. */
   typed: string;
 }
+
+/** Whether arguments added to the command reach the script only after `--`: npm keeps them otherwise, pnpm, yarn and bun do not. */
+export const needsDashes = (command: string): boolean => /^npm\s+(run|run-script|start|test|t)\b/.test(command.trim()) && !/\s--(\s|$)/.test(command);
 
 /** What a run can be given: only what is typed, or, with an empty field, the last arguments, the default ones, none. */
 export function argsChoices({ script, typed }: ArgsChoicesOptions): ArgsChoice[] {

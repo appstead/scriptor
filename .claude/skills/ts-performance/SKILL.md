@@ -9,7 +9,7 @@ An extension runs inside the **extension host**, a Node process shared with ever
 
 - **Activation** — `activate()` reads the library and registers the commands and the tree (`extension.ts`)
 - **A change of the library** — every `Store.update` rebuilds the tree and, with the dashboard open, checks every script on disk and sends the whole state (`src/store.ts`, `src/tree.ts`, `sendState` in `src/panel.ts`). A run is a change too: it stamps `lastRunAt`
-- **The dashboard** — each `state` message and each keystroke in the search redraws the list (`renderList` in `media/app.ts`)
+- **The dashboard** — each `state` message redraws the board (`renderBoard` in `media/app.ts`), and each keystroke in the run bar its suggestions (`renderBar`)
 
 Apply the patterns below only in these contexts. For ordinary command handlers and form code, readability trumps micro-optimisation. Measure before optimising.
 
@@ -72,7 +72,7 @@ Functions in `src/core/library.ts` return a new library and share the scripts an
 - The full state is sent on every change. With tens to hundreds of scripts, a few hundred bytes each, that is simpler than deltas and fast enough. Never put the contents of a file or the output of a run in it: send a path or an id.
 - `retainContextWhenHidden` keeps the page alive in a hidden tab, so it gets every `state` as well. Do not add timers or polling to the page.
 - Messages are a discriminated union (see `typescript.md`), so a new message cannot be forgotten in the handler.
-- The list is redrawn with one `innerHTML` assignment, not card by card. Listeners are delegated from `document`: do not attach one per card.
+- The board is redrawn with one `innerHTML` assignment, not key by key. Listeners are delegated from `document`: do not attach one per key.
 
 ---
 

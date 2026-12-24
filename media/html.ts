@@ -1,0 +1,48 @@
+// What every part of the page builds its HTML with. Everything that comes from the user goes through `esc`.
+
+export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const ICONS = {
+  play: '<path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" fill="currentColor" stroke="none"/>',
+  enter: '<path d="M19 5v6a3 3 0 0 1-3 3H5"/><path d="m9 10-4 4 4 4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  import: '<path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/>',
+  args: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.4"/><circle cx="8" cy="16" r="2.4"/>',
+  more: '<g fill="currentColor"><circle cx="6" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18" cy="12" r="1.1"/></g>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  cross: '<path d="M7 7l10 10M17 7 7 17"/>',
+  chevron: '<path d="m7 10 5 5 5-5"/>',
+  file: '<path d="M14 3H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  pencil: '<path d="M5 19l1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L9 18Z"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
+  alert: '<path d="M12 9v4M12 16.5h.01"/><circle cx="12" cy="12.5" r="8.5"/>',
+} as const;
+export type IconName = keyof typeof ICONS;
+
+export const icon = (name: IconName): string => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/** A raised button: `loud` is the one main action of the screen. */
+export const button = (opts: { action: string; label: string; icon: IconName; id?: string; loud?: boolean; title?: string }): string => {
+  const { action, label, id, loud = false, title } = opts;
+  const text = `<span class="label">${label}</span>`;
+  return `<button class="btn${loud ? ' loud' : ''}" data-action="${action}"${id === undefined ? '' : ` data-id="${esc(id)}"`}${title ? ` title="${esc(title)}"` : ''} aria-label="${label}">${
+    loud ? text + icon(opts.icon) : icon(opts.icon) + text
+  }</button>`;
+};
+
+export const iconButton = (action: string, id: string, name: IconName, label: string): string =>
+  `<button class="icon-btn" data-action="${action}" data-id="${esc(id)}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
+
+export const basename = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
+
+export function ago(ms: number): string {
+  if (!ms) return 'Never run';
+  const s = (Date.now() - ms) / 1000;
+  if (s < 45) return 'Just now';
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.round(s / 86400)} d ago`;
+  return new Date(ms).toLocaleDateString();
+}

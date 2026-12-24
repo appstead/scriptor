@@ -4,12 +4,15 @@ import type { InputRequest } from './core/placeholders';
 export interface AskInputsOptions {
   title: string;
   inputs: readonly InputRequest[];
+  /** The values that are already chosen; they are not asked for. */
+  answers: ReadonlyMap<string, string>;
 }
 
 /** Asks for the values one after another; undefined when any of them is cancelled. */
-export async function askInputs({ title, inputs }: AskInputsOptions): Promise<Map<string, string> | undefined> {
-  const values = new Map<string, string>();
+export async function askInputs({ title, inputs, answers }: AskInputsOptions): Promise<Map<string, string> | undefined> {
+  const values = new Map(answers);
   for (const { name, fallback, options } of inputs) {
+    if (values.has(name)) continue;
     const value = options.length
       ? await vscode.window.showQuickPick(options, { title, placeHolder: name, ignoreFocusOut: true })
       : await vscode.window.showInputBox({ title, prompt: name, value: fallback, ignoreFocusOut: true });

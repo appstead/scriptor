@@ -1,14 +1,22 @@
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import * as os from 'os';
-import { expandHome, interpreterOf, scriptKind } from './core/command';
+import { KNOWN_EXTENSIONS, expandHome, kindOf } from './core/command';
 import { saveGroup, saveScript, validateGroup, validateScript } from './core/library';
 import type { GroupId, ScriptId } from './core/types';
 import { parseClientMessage } from './protocol';
-import type { ClientMessage, GroupView, HostMessage, ScriptView } from './protocol';
+import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from './protocol';
 import type { Actions } from './actions';
 import { missingPath } from './disk';
 import type { Store } from './store';
+
+/** By extension: the dialog says what a typed path is, and what runs it. */
+const KINDS: Readonly<Record<string, KindView>> = Object.fromEntries(
+  KNOWN_EXTENSIONS.map((ext) => {
+    const kind = kindOf(`x.${ext}`);
+    return [ext, { label: kind.label, runs: kind.interpreter(process.platform) ?? '' }];
+  })
+);
 
 /** The Scriptor dashboard: one panel for the whole window. */
 export class DashboardPanel {
@@ -31,7 +39,7 @@ export class DashboardPanel {
     private readonly actions: Actions
   ) {
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
-    const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'media');
+    const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
     this.panel = vscode.window.createWebviewPanel('scriptor.dashboard', 'Scriptor', vscode.ViewColumn.One, {
       enableScripts: true,
       retainContextWhenHidden: true,
@@ -62,26 +70,23 @@ export class DashboardPanel {
     const { groups, scripts } = this.store.get();
     const missing = await Promise.all(scripts.map(missingPath));
     const groupViews: GroupView[] = groups.map((g) => ({ id: g.id, name: g.name, hue: g.hue }));
-    const scriptViews: ScriptView[] = scripts.map((s, i) => {
-      const kind = scriptKind(s);
-      return {
-        id: s.id,
-        type: s.type,
-        name: s.name,
-        path: s.path,
-        command: s.command,
-        description: s.description,
-        groupId: s.groupId,
-        interpreter: s.interpreter,
-        args: s.args,
-        cwd: s.cwd,
-        lastRunAt: s.lastRunAt,
-        missing: missing[i] ?? null,
-        kind: { label: kind.label, short: kind.short, hue: kind.hue },
-        detected: s.type === 'file' ? interpreterOf({ path: s.path, interpreter: '' }, process.platform) ?? '' : '',
-      };
-    });
-    this.post({ type: 'state', groups: groupViews, scripts: scriptViews });
+    const scriptViews: ScriptView[] = scripts.map((s, i) => ({
+      id: s.id,
+      type: s.type,
+      name: s.name,
+      path: s.path,
+      command: s.command,
+      description: s.description,
+      groupId: s.groupId,
+      interpreter: s.interpreter,
+      args: s.args,
+      recentArgs: s.recentArgs,
+      cwd: s.cwd,
+      lastRunAt: s.lastRunAt,
+      missing: missing[i] ?? null,
+      line: this.actions.lineHead(s),
+    }));
+    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS });
   }
 
   private async handle(message: ClientMessage): Promise<void> {
@@ -92,11 +97,13 @@ export class DashboardPanel {
         for (const m of this.queued.splice(0)) void this.panel.webview.postMessage(m);
         return;
       case 'run':
-        return this.actions.run([message.id as ScriptId]);
+        return message.args === null ? this.actions.run([message.id as ScriptId]) : this.actions.runWith(message.id as ScriptId, message.args);
+      case 'runChoice':
+        return this.actions.runChoice(message.id as ScriptId, message);
+      case 'forgetArgs':
+        return this.actions.forgetArgs(message.id as ScriptId, message.args);
       case 'import':
         return this.actions.importProject();
-      case 'runWithArgs':
-        return this.actions.runWithArgs(message.id as ScriptId);
       case 'runGroup':
         return this.actions.runGroup(message.id as GroupId);
       case 'openFile':
@@ -119,14 +126,14 @@ export class DashboardPanel {
         const problem = validateScript(draft);
         if (problem) return this.toast('error', problem);
         await this.store.update((lib) => saveScript(lib, draft));
-        this.post({ type: 'saved' });
+        this.post({ type: 'saved', groupId: null });
         return;
       }
       case 'saveGroup': {
         const problem = validateGroup(message.draft);
         if (problem) return this.toast('error', problem);
         await this.store.update((lib) => saveGroup(lib, message.draft));
-        this.post({ type: 'saved' });
+        this.post({ type: 'saved', groupId: message.draft.id ?? this.store.get().groups.at(-1)?.id ?? null });
         return;
       }
       default: {
@@ -140,19 +147,19 @@ export class DashboardPanel {
     const webview = this.panel.webview;
     const nonce = crypto.randomBytes(16).toString('base64');
     const css = webview.asWebviewUri(vscode.Uri.joinPath(media, 'app.css'));
-    const js = webview.asWebviewUri(vscode.Uri.joinPath(scripts, 'app.js'));
+    const js = webview.asWebviewUri(vscode.Uri.joinPath(scripts, 'media', 'app.js'));
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="${css}">
   <title>Scriptor</title>
 </head>
 <body>
   <div id="app"></div>
-  <script nonce="${nonce}" src="${js}"></script>
+  <script type="module" nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
   }

@@ -1,42 +1,37 @@
 import * as path from 'path';
-import type { Hue, Script } from './types';
+import type { Script } from './types';
 
 export type ShellKind = 'posix' | 'powershell' | 'cmd';
 
 export interface FileKind {
   /** Human name, e.g. `Node.js`. */
   label: string;
-  /** Up to three letters for the badge. */
-  short: string;
-  hue: Hue;
   /** The command that runs the file, or null when the file is run itself (needs a shebang or the executable bit). */
   interpreter(platform: NodeJS.Platform): string | null;
 }
 
-const kind = (label: string, short: string, hue: Hue, interpreter: string | ((platform: NodeJS.Platform) => string | null)): FileKind => ({
+const kind = (label: string, interpreter: string | ((platform: NodeJS.Platform) => string | null)): FileKind => ({
   label,
-  short,
-  hue,
   interpreter: typeof interpreter === 'function' ? interpreter : () => interpreter,
 });
 
 const KINDS: Readonly<Record<string, FileKind>> = {
-  sh: kind('Shell', 'SH', 'green', 'bash'),
-  bash: kind('Bash', 'SH', 'green', 'bash'),
-  zsh: kind('Zsh', 'ZSH', 'green', 'zsh'),
-  js: kind('Node.js', 'JS', 'amber', 'node'),
-  mjs: kind('Node.js', 'JS', 'amber', 'node'),
-  cjs: kind('Node.js', 'JS', 'amber', 'node'),
-  ts: kind('TypeScript', 'TS', 'blue', 'npx tsx'),
-  py: kind('Python', 'PY', 'cyan', (platform) => (platform === 'win32' ? 'python' : 'python3')),
-  rb: kind('Ruby', 'RB', 'rose', 'ruby'),
-  php: kind('PHP', 'PHP', 'violet', 'php'),
-  pl: kind('Perl', 'PL', 'pink', 'perl'),
-  lua: kind('Lua', 'LUA', 'blue', 'lua'),
-  go: kind('Go', 'GO', 'cyan', 'go run'),
-  ps1: kind('PowerShell', 'PS', 'blue', (platform) => (platform === 'win32' ? 'powershell -NoProfile -ExecutionPolicy Bypass -File' : 'pwsh -File')),
-  bat: kind('Batch', 'BAT', 'orange', () => null),
-  cmd: kind('Batch', 'BAT', 'orange', () => null),
+  sh: kind('Shell', 'bash'),
+  bash: kind('Bash', 'bash'),
+  zsh: kind('Zsh', 'zsh'),
+  js: kind('Node.js', 'node'),
+  mjs: kind('Node.js', 'node'),
+  cjs: kind('Node.js', 'node'),
+  ts: kind('TypeScript', 'npx tsx'),
+  py: kind('Python', (platform) => (platform === 'win32' ? 'python' : 'python3')),
+  rb: kind('Ruby', 'ruby'),
+  php: kind('PHP', 'php'),
+  pl: kind('Perl', 'perl'),
+  lua: kind('Lua', 'lua'),
+  go: kind('Go', 'go run'),
+  ps1: kind('PowerShell', (platform) => (platform === 'win32' ? 'powershell -NoProfile -ExecutionPolicy Bypass -File' : 'pwsh -File')),
+  bat: kind('Batch', () => null),
+  cmd: kind('Batch', () => null),
 };
 
 const extensionOf = (file: string): string => path.extname(file).slice(1).toLowerCase();
@@ -50,12 +45,12 @@ export const isKnownFile = (file: string): boolean => KNOWN_EXTENSIONS.includes(
 /** What Scriptor knows about a file; any other file is run itself. */
 export function kindOf(file: string): FileKind {
   const ext = extensionOf(file);
-  return KINDS[ext] ?? kind(ext ? ext.toUpperCase() : 'Executable', ext ? ext.slice(0, 3).toUpperCase() : 'EXE', 'orange', () => null);
+  return KINDS[ext] ?? kind(ext ? ext.toUpperCase() : 'Executable', () => null);
 }
 
-const COMMAND: FileKind = kind('Command', 'CMD', 'violet', () => null);
+const COMMAND: FileKind = kind('Command', () => null);
 
-/** What the card and the tree show for a script: the kind of its file, or `Command`. */
+/** What the tree shows for a script: the kind of its file, or `Command`. */
 export const scriptKind = (script: Pick<Script, 'type' | 'path'>): FileKind => (script.type === 'command' ? COMMAND : kindOf(script.path));
 
 /** What the script is on disk: the file, or the folder of a command. */
@@ -108,9 +103,6 @@ function headOf({ script, shell, platform }: Omit<BuildOptions, 'args'>): string
 
 /** What is run, for people to read: the file or the command, with its default arguments. */
 export const summaryOf = (script: Pick<Script, 'type' | 'path' | 'command' | 'args'>): string => [script.type === 'file' ? script.path : script.command, script.args].filter(Boolean).join(' ');
-
-/** Whether arguments added to the command reach the script only after `--`: npm keeps them otherwise, pnpm, yarn and bun do not. */
-export const needsDashes = (command: string): boolean => /^npm\s+(run|run-script|start|test|t)\b/.test(command.trim()) && !/\s--(\s|$)/.test(command);
 
 /** `~` and `~/x` to the home folder; anything else is left as typed. */
 export function expandHome(p: string, home: string): string {

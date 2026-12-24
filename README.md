@@ -10,23 +10,23 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 
 ## Using it
 
-- **Open Scriptor**: the activity-bar icon, or the *Scriptor: Open Scriptor* command. The dashboard shows your scripts as cards, grouped, with a search box (`/` focuses it).
-- **Add script**: choose *Script file* or *Command* at the top of the dialog.
-  - *Script file*: pick a file with *Browse…* or type its path (`~` works). The name is optional and defaults to the file name.
-  - *Command*: type any command line (`npm run dev`, `make test`, `docker compose up -d`) and choose the folder it runs in. The name defaults to the command.
+- **Open Scriptor**: the activity-bar icon, or the *Scriptor: Open Scriptor* command. Every script is a key: press it, and it runs. The edge of a key has the color of its group, and a group folds when you press its name.
+- **Run bar**: `/` takes you there. Type a name, then any arguments, and press Enter: `deploy --env staging`. A part of a name, of a path or of a description finds the script too, and the exact line is shown before it goes to the terminal. A mistyped name is only corrected, never run.
+- **Add**: paste the path of a script file (`~` works, or pick it with *Browse*), or type any command line (`npm run dev`, `make test`, `docker compose up -d`). Scriptor sees which one it is and says so; the link next to it changes that. A command also needs the folder it runs in. The name is optional: it defaults to the file name or the command.
 
-  *Default arguments* are added to every plain *Run*. Choose a group if you want one.
+  *Default arguments* are added to every plain run. Choose a group if you want one, or make a new one right there.
 - **From the Explorer**: right-click a script file, or its editor tab, and choose *Add to Scriptor* or *Run in Scriptor*. The second runs the file without adding it; a file you have already added runs with its own interpreter and arguments. Several selected files work too.
 - **Import**: *Import from Project…* finds what the open project has to run: the scripts of every `package.json` (with npm, pnpm, yarn or bun, by the lock file), the targets of a `Makefile`, and the script files in `scripts`, `script`, `bin` and `tools`. Tick what you want and choose a group. *Import from Folder…* does the same for any one folder, e.g. `~/bin`; it is on the right-click menu of folders too.
-- **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal.
+- **New group**: a name and a color. *Run all* on a group opens every script of it, each in its own terminal. *Remove group* is in its dialog.
 - **Run**: opens a terminal named after the script, in the script's folder (or the command's folder), and types the command. Each run is a new terminal, so a running server is never interrupted.
-- **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. It is on the card next to *Run*, in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
+- **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. On the dashboard the button with the sliders opens the same list under the run bar; elsewhere it is in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
+- **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, remove.
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶. Right-click to run with arguments, edit, open the file, reveal, remove.
 - **Run Script…** in the Command Palette runs any script from a quick pick.
 
 Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it is off: VS Code asks whether you trust the folder before it opens a terminal there.
 
-Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file or working directory is gone, or a command whose folder is gone, is marked *Not found*.
+Removing a script or a group only removes it from Scriptor; files are never touched. A script whose file or working directory is gone, or a command whose folder is gone, is marked *not found*, and *Find file* on its key points it to the new place.
 
 ## How a script is run
 
@@ -42,7 +42,7 @@ A command is typed into the terminal exactly as you wrote it, in its folder, fol
 | `.ps1` | `pwsh -File` (`powershell` on Windows) |
 | `.bat` `.cmd` and anything else | the file itself (needs a shebang and the executable bit on macOS and Linux) |
 
-Under *Advanced* a script can have its own interpreter (e.g. `/venv/bin/python -u`; quote it yourself if its path has spaces) and working directory. Arguments are typed exactly as you wrote them. The path is quoted for your terminal's shell (bash/zsh, PowerShell, cmd).
+In its dialog a script can have its own interpreter (e.g. `/venv/bin/python -u`; quote it yourself if its path has spaces) and working directory. Arguments are typed exactly as you wrote them. The path is quoted for your terminal's shell (bash/zsh, PowerShell, cmd).
 
 The arguments history is stored as plain text with the scripts, so keep passwords and tokens out of arguments: pass them in environment variables. *Scriptor: Clear Arguments History…* empties it.
 
@@ -54,7 +54,7 @@ A command or arguments can hold values that Scriptor fills in just before the ru
 |---|---|
 | `${input:env}` | asks for a value named *env* |
 | `${input:port=3000}` | asks, starting from `3000` |
-| `${input:env\|dev\|staging\|prod}` | offers a list to pick from |
+| `${input:env\|dev\|staging\|prod}` | offers a list to pick from; a short one is on the key, one press for each value |
 | `${vscode:file}` | the path of the file in the active editor |
 | `${vscode:workspaceFolder}` | the path of the open project |
 

@@ -16,6 +16,8 @@ import type { Store } from './store';
 interface Run {
   script: Script;
   args: string;
+  /** Values already chosen for what the line asks for. */
+  answers?: ReadonlyMap<string, string>;
 }
 
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
@@ -41,10 +43,33 @@ export class Actions {
   async runWithArgs(id: ScriptId): Promise<void> {
     const script = this.script(id);
     if (!script) return;
-    const args = await askArgs({ script, forget: (old) => this.store.update((lib) => forgetArgs(lib, id, old)) });
-    if (args === undefined) return;
+    const args = await askArgs({ script, forget: (old) => this.forgetArgs(id, old) });
+    if (args !== undefined) await this.runWith(id, args);
+  }
+
+  /** Runs with these arguments in place of the default ones, and remembers them. */
+  async runWith(id: ScriptId, args: string): Promise<void> {
+    const script = this.script(id);
+    if (!script) return;
     const started = await this.start([{ script, args }]);
     if (started.length) await this.store.update((lib) => rememberArgs(markRun(lib, started, Date.now()), id, args));
+  }
+
+  /** Runs with the default arguments and one of the values they ask for already chosen. */
+  async runChoice(id: ScriptId, { name, value }: { name: string; value: string }): Promise<void> {
+    const script = this.script(id);
+    if (!script) return;
+    const started = await this.start([{ script, args: script.args, answers: new Map([[name, value]]) }]);
+    if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+  }
+
+  async forgetArgs(id: ScriptId, args: string): Promise<void> {
+    await this.store.update((lib) => forgetArgs(lib, id, args));
+  }
+
+  /** The line a run types, before its arguments. */
+  lineHead(script: Script): string {
+    return buildCommand({ script, args: '', shell: shellKind(vscode.env.shell), platform: process.platform });
   }
 
   /** Runs the files without adding them; one that is in the library runs as it is set up there. */
@@ -139,10 +164,10 @@ export class Actions {
   }
 
   /** The line to type, with the values it asks for; undefined when the user cancelled. */
-  private async lineOf({ script, args }: Run): Promise<string | undefined> {
+  private async lineOf({ script, args, answers = new Map() }: Run): Promise<string | undefined> {
     const shell = shellKind(vscode.env.shell);
     const { file = '', workspaceFolder = '' } = openPaths();
-    const inputs = await askInputs({ title: `Run "${script.name}"`, inputs: findPlaceholders(`${script.command} ${args}`).inputs });
+    const inputs = await askInputs({ title: `Run "${script.name}"`, inputs: findPlaceholders(`${script.command} ${args}`).inputs, answers });
     if (!inputs) return undefined;
     const values = { inputs, file: quote(file, shell), workspaceFolder: quote(workspaceFolder, shell) };
     return buildCommand({ script: { ...script, command: fillPlaceholders(script.command, values) }, args: fillPlaceholders(args, values), shell, platform: process.platform });

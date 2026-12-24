@@ -42,6 +42,10 @@ export function findPlaceholders(text: string): Placeholders {
   return { ...found, inputs: [...inputs.values()] };
 }
 
+/** The line for people to read: `--env ⟨env⟩` and not everything a placeholder says. */
+export const showPlaceholders = (text: string): string =>
+  text.replace(PLACEHOLDER, (_, path: string | undefined, name: string | undefined) => `⟨${path === 'workspaceFolder' ? 'project' : path ?? (name ?? '').trim()}⟩`);
+
 /** Puts the values in, as they are; what is not a placeholder stays for the shell. */
 export const fillPlaceholders = (text: string, values: PlaceholderValues): string =>
   text.replace(PLACEHOLDER, (_, path: string | undefined, name: string | undefined) => {

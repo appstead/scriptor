@@ -17,21 +17,31 @@ export interface ScriptView {
   groupId: string | null;
   interpreter: string;
   args: string;
+  /** What other arguments it was run with, the last first. */
+  recentArgs: string[];
   cwd: string;
   lastRunAt: number;
   /** The path the script needs that is not on disk any more, or null. */
   missing: string | null;
-  /** What the extension of the file means: `Python`, `PY`, a hue; `Command` for a command. */
-  kind: { label: string; short: string; hue: Hue };
-  /** What runs it when no interpreter is set, e.g. `python3`; empty when the file is run itself. */
-  detected: string;
+  /** The line that is typed for it, before the arguments. */
+  line: string;
+}
+
+/** What Scriptor knows about a file extension. */
+export interface KindView {
+  label: string;
+  /** What runs such a file, e.g. `python3`; empty when the file is run itself. */
+  runs: string;
 }
 
 export type ClientMessage =
   | { type: 'ready' }
   | { type: 'import' }
-  | { type: 'run'; id: string }
-  | { type: 'runWithArgs'; id: string }
+  /** `args` are for this run only; null runs with the default ones. */
+  | { type: 'run'; id: string; args: string | null }
+  /** Runs with the default arguments, and `value` for what they ask for as `name`. */
+  | { type: 'runChoice'; id: string; name: string; value: string }
+  | { type: 'forgetArgs'; id: string; args: string }
   | { type: 'runGroup'; id: string }
   /** `from` is what the field holds: where the picker opens. */
   | { type: 'pick'; target: 'file' | 'folder'; from: string }
@@ -43,13 +53,14 @@ export type ClientMessage =
   | { type: 'reveal'; id: string };
 
 export type HostMessage =
-  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[] }
+  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView> }
   | { type: 'picked'; target: 'file' | 'folder'; path: string }
   | { type: 'addScript'; groupId: string | null }
   | { type: 'addGroup' }
   | { type: 'editScript'; id: string }
   | { type: 'editGroup'; id: string }
-  | { type: 'saved' }
+  /** `groupId` is the group that was saved; null after a script. */
+  | { type: 'saved'; groupId: string | null }
   | { type: 'toast'; kind: 'ok' | 'error'; text: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -89,8 +100,19 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'ready':
     case 'import':
       return { type: raw['type'] };
-    case 'run':
-    case 'runWithArgs':
+    case 'run': {
+      const args = optStr(raw, 'args');
+      return id === null || args === undefined ? null : { type: 'run', id, args };
+    }
+    case 'runChoice': {
+      const name = str(raw, 'name');
+      const value = str(raw, 'value');
+      return id === null || name === null || value === null ? null : { type: 'runChoice', id, name, value };
+    }
+    case 'forgetArgs': {
+      const args = str(raw, 'args');
+      return id === null || args === null ? null : { type: 'forgetArgs', id, args };
+    }
     case 'runGroup':
     case 'removeScript':
     case 'removeGroup':

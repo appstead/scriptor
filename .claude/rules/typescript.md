@@ -32,5 +32,5 @@ Always-on for every `.ts`, not just in hot-path code. Performance-specific rules
 ## Extension specifics
 
 - `@types/vscode` is pinned to the same range as `engines.vscode`; do not use an API newer than that engine.
-- The dashboard script (`media/app.ts`) runs in the browser: DOM lib, no Node types, its own `tsconfig.webview.json`. It is a plain script, not a module: types come from `src/` through `media/globals.d.ts`, and nothing is imported at run time.
+- The dashboard (`media/*.ts`) runs in the browser: DOM lib, no Node types, its own `tsconfig.webview.json`. It is ES modules without a bundler: an import ends in `.js`, and from `src/core/` it takes only modules that import nothing at run time.
 - Build output must match `package.json` `"main"`; source `.ts` and `node_modules` stay out of the `.vsix` (`.vscodeignore`).

@@ -6,9 +6,11 @@
       "DOM",
       "DOM.Iterable"
     ],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
     "types": [],
     "rootDir": ".",
-    "outDir": "dist",
+    "outDir": "dist/webview",
     "noImplicitReturns": false
   },
   "include": [

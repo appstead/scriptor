@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillPlaceholders, findPlaceholders } from '../src/core/placeholders';
+import { fillPlaceholders, findPlaceholders, showPlaceholders } from '../src/core/placeholders';
 
 const values = (inputs: Record<string, string> = {}) => ({ inputs: new Map(Object.entries(inputs)), file: "'/a b/x.ts'", workspaceFolder: "'/a b'" });
 
@@ -36,4 +36,8 @@ test('fillPlaceholders puts the values in as they are, once', () => {
   assert.equal(fillPlaceholders('d --env ${input:env|dev|prod} -p ${input:port=1} ${input:env}', values({ env: 'prod', port: '' })), 'd --env prod -p  prod');
   assert.equal(fillPlaceholders('cat ${vscode:file} ${vscode:workspaceFolder}', values()), "cat '/a b/x.ts' '/a b'");
   assert.equal(fillPlaceholders('echo ${input:a}', values({ a: '$& ${input:a}' })), 'echo $& ${input:a}');
+});
+
+test('showPlaceholders leaves only the names', () => {
+  assert.equal(showPlaceholders('x --env ${input:env|dev|prod} ${input: port =1} ${vscode:file} ${vscode:workspaceFolder} ${HOME}'), 'x --env ⟨env⟩ ⟨port⟩ ⟨file⟩ ⟨project⟩ ${HOME}');
 });

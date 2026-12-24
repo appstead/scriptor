@@ -1,468 +1,454 @@
 // Scriptor dashboard. The host sends the whole state; this page renders it from HTML strings and handles clicks
-// by event delegation on `data-action`. The search box and the modal live outside the list, so re-rendering
-// the list never steals focus.
-(() => {
-  const api = acquireVsCodeApi();
-  const HUES: readonly Hue[] = ['violet', 'blue', 'cyan', 'green', 'amber', 'orange', 'rose', 'pink'];
+// by event delegation on `data-action`. The run bar, the menu and the dialog live outside the board, so redrawing
+// the board never steals focus.
+import { HUES } from '../src/core/types.js';
+import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from '../src/protocol.js';
+import { defaultName, formOf, groupDialogHtml, hintHtml, newForm, previewKeyHtml, scriptDialogHtml, typeOf } from './dialogs.js';
+import type { ScriptForm } from './dialogs.js';
+import { button, esc, icon } from './html.js';
+import { boardHtml, emptyHtml, hueClass, menuHtml } from './keys.js';
+import { barRows, suggestionsHtml } from './runBar.js';
+import type { BarRow } from './runBar.js';
 
-  let groups: GroupView[] = [];
-  let scripts: ScriptView[] = [];
-  let loaded = false;
-  let query = '';
-  const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
+type Modal =
+  | { kind: 'script'; id: string | null; form: ScriptForm }
+  /** `back` is the script dialog the group is made for; it opens again afterwards. */
+  | { kind: 'group'; id: string | null; back: (Modal & { kind: 'script' }) | null };
 
-  /** What the script dialog holds; kept across a switch between a file and a command. */
-  type ScriptForm = Omit<ScriptDraft, 'id'>;
-  type Modal = { kind: 'script'; script: ScriptView | null; form: ScriptForm } | { kind: 'group'; group: GroupView | null };
-  let modal: Modal | null = null;
-  /** What had the focus when the dialog was opened; it gets it back. */
-  let opener: HTMLElement | null = null;
+const api = acquireVsCodeApi();
+const post = (message: ClientMessage): void => api.postMessage(message);
 
-  // ---------- helpers ----------
+let groups: GroupView[] = [];
+let scripts: ScriptView[] = [];
+let kinds: Record<string, KindView> = {};
+let loaded = false;
+const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
 
-  const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-  const basename = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
-  const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+let modal: Modal | null = null;
+/** What had the focus when the dialog or the menu was opened; it gets it back. */
+let opener: HTMLElement | null = null;
 
-  function ago(ms: number): string {
-    if (!ms) return 'Never run';
-    const s = (Date.now() - ms) / 1000;
-    if (s < 45) return 'Ran just now';
-    if (s < 3600) return `Ran ${Math.round(s / 60)} min ago`;
-    if (s < 86400) return `Ran ${Math.round(s / 3600)} h ago`;
-    if (s < 7 * 86400) return `Ran ${Math.round(s / 86400)} d ago`;
-    return `Ran ${new Date(ms).toLocaleDateString()}`;
-  }
+let rows: BarRow[] = [];
+let active = 0;
+/** The script the bar was opened for: it wins over others of the same name. */
+let preferred: string | null = null;
 
-  const ICONS: Record<string, string> = {
-    play: '<polygon points="7 4 20 12 7 20 7 4"/>',
-    all: '<polygon points="4 5 11 12 4 19"/><polygon points="12 5 19 12 12 19"/>',
-    script: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><polygon points="10.5 12.4 15 15.1 10.5 17.8"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v4M10 13h4"/>',
-    import: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
-    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
-    open: '<path d="M14 3h7v7M21 3l-9 9M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
-    reveal: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 11h18l-2 8H5Z"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-    close: '<path d="M18 6 6 18M6 6l12 12"/>',
-    alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
-    chevron: '<path d="m6 9 6 6 6-6"/>',
-    check: '<path d="m5 12 5 5L20 7"/>',
-    args: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h7M15 18h5"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="18" r="2"/>',
-    terminal: '<path d="m5 8 4 4-4 4M12 16h7"/>',
+// ---------- helpers ----------
+
+const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const value = (id: string): string => el<HTMLInputElement | HTMLTextAreaElement>(id).value;
+const checked = (name: string): string => document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value ?? '';
+const scriptOf = (id: string | undefined): ScriptView | undefined => scripts.find((s) => s.id === id);
+const focused = (): HTMLElement | null => (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
+/**
+ * Runs a change that redraws the button in focus, then puts the focus on its new copy. Not when the page itself has
+ * no focus: after a run it belongs to the terminal.
+ */
+function keepFocus(redraw: () => void): void {
+  const before = focused();
+  redraw();
+  if (before && !before.isConnected && document.hasFocus()) focusCopy(before);
+}
+
+/** Focuses the button on the page that does what `old` did before it was redrawn. */
+function focusCopy(old: HTMLElement): void {
+  const { action, id, value: chosen } = old.dataset;
+  if (!action) return;
+  const same = (b: HTMLElement): boolean => b.dataset['action'] === action && b.dataset['id'] === id && b.dataset['value'] === chosen;
+  [...document.querySelectorAll<HTMLElement>('[data-action]')].find(same)?.focus({ preventScroll: true });
+}
+
+function giveFocusBack(): void {
+  if (opener?.isConnected) opener.focus();
+  else if (opener) focusCopy(opener);
+  opener = null;
+}
+
+// ---------- board ----------
+
+function renderBoard(): void {
+  if (!loaded) return;
+  const empty = !scripts.length && !groups.length;
+  el('top').classList.toggle('hidden', empty);
+  el('bar').classList.toggle('hidden', empty);
+  el('board').innerHTML = empty ? emptyHtml() : boardHtml({ groups, scripts, collapsed });
+}
+
+// ---------- run bar ----------
+
+const bar = (): HTMLInputElement => el<HTMLInputElement>('q');
+
+/** Draws what the bar offers; nothing when it is empty or not in use. */
+function renderBar(): void {
+  const typed = bar().value;
+  rows = barRows({ scripts, typed, preferred });
+  active = Math.min(active, Math.max(0, rows.length - 1));
+  const open = rows.length > 0 && el('bar').contains(document.activeElement);
+  const box = el('suggestions');
+  box.innerHTML = open ? suggestionsHtml({ rows, active, groups, typed }) : '';
+  box.classList.toggle('hidden', !open);
+  el('board').classList.toggle('dim', open);
+  bar().setAttribute('aria-expanded', String(open));
+  if (open) bar().setAttribute('aria-activedescendant', `row-${active}`);
+  else bar().removeAttribute('aria-activedescendant');
+  el('bar').classList.toggle('unknown', rows.length > 0 && rows[active]?.kind !== 'run');
+}
+
+function setBar(text: string, script: string | null): void {
+  preferred = script;
+  active = 0;
+  bar().value = text;
+  renderBar();
+}
+
+function openBar(text: string, script: string | null): void {
+  bar().focus();
+  setBar(text, script);
+}
+
+/** Does what the row says; a run takes the focus to the terminal, so the bar is ready for the next one. */
+function useRow(row: BarRow | undefined): void {
+  if (!row) return bar().focus();
+  if (row.kind === 'fill') return openBar(`${row.script.name} ${row.args}`, row.script.id);
+  setBar('', null);
+  if (row.kind === 'add') openModal({ kind: 'script', id: null, form: newForm({ target: row.line, type: 'command', auto: false }) });
+  else if (row.script.missing) find(row.script);
+  else post({ type: 'run', id: row.script.id, args: row.args });
+}
+
+function barKey(e: KeyboardEvent): void {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') useRow(rows[active]);
+  else if (e.key === 'Escape') setBar('', null);
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
+    active = (active + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length;
+    renderBar();
+    document.getElementById(`row-${active}`)?.scrollIntoView({ block: 'nearest' });
+  } else return;
+  e.preventDefault();
+}
+
+/** The script and the arguments of a row of the history. */
+function recentOf(target: HTMLElement): { script: ScriptView; args: string } | null {
+  const row = rows[Number(target.dataset['id'])];
+  return row?.kind === 'run' && row.args !== null ? { script: row.script, args: row.args } : null;
+}
+
+// ---------- menu ----------
+
+function openMenu(script: ScriptView, at: { right: number; top: number; bottom: number }): void {
+  const menu = el('menu');
+  if (menu.classList.contains('hidden')) opener = focused();
+  menu.innerHTML = menuHtml(script);
+  menu.classList.remove('hidden');
+  const { width, height } = menu.getBoundingClientRect();
+  const below = at.bottom + 6 + height <= window.innerHeight;
+  menu.style.left = `${Math.max(8, at.right - width)}px`;
+  menu.style.top = `${Math.max(8, below ? at.bottom + 6 : at.top - 6 - height)}px`;
+  menu.querySelector<HTMLElement>('button')?.focus();
+}
+
+const menuOpen = (): boolean => !el('menu').classList.contains('hidden');
+
+function closeMenu(): void {
+  if (!menuOpen()) return;
+  const inside = el('menu').contains(document.activeElement);
+  el('menu').classList.add('hidden');
+  if (inside) giveFocusBack();
+  opener = null;
+}
+
+function menuKey(e: KeyboardEvent): void {
+  const items = [...el('menu').querySelectorAll<HTMLElement>('button')];
+  const now = items.indexOf(focused() ?? items[0]!);
+  if (e.key === 'Escape' || e.key === 'Tab') closeMenu();
+  else if (e.key === 'ArrowDown') items[(now + 1) % items.length]?.focus();
+  else if (e.key === 'ArrowUp') items[(now - 1 + items.length) % items.length]?.focus();
+  else return;
+  e.preventDefault();
+}
+
+// ---------- dialogs ----------
+
+function openModal(next: Modal): void {
+  closeMenu();
+  if (!modal) opener = focused();
+  modal = next;
+  const group = next.kind === 'group' ? groups.find((g) => g.id === next.id) ?? { id: null, name: '', hue: HUES[groups.length % HUES.length] ?? 'violet' } : null;
+  const html = next.kind === 'script' ? scriptDialogHtml(next.form, groups, next.id !== null) : group ? groupDialogHtml(group) : '';
+  el('modal-root').innerHTML = `<div class="overlay" data-action="backdrop"><div class="modal ${next.kind}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${html}</div></div>`;
+  if (next.kind === 'script') syncScript(next);
+  const first = el<HTMLInputElement>(next.kind === 'script' ? 'f-target' : 'f-name');
+  first.focus();
+  first.select();
+}
+
+function closeModal(): void {
+  const back = modal?.kind === 'group' ? modal.back : null;
+  if (back) return openModal(back);
+  modal = null;
+  el('modal-root').innerHTML = '';
+  giveFocusBack();
+}
+
+/** Takes the script dialog as it is filled in, and shows what follows from it: the type, the fields it needs, the key. */
+function syncScript(script: Modal & { kind: 'script' }): void {
+  const typed = { ...script.form, target: value('f-target') };
+  const form: ScriptForm = {
+    ...typed,
+    type: typeOf(typed),
+    name: value('f-name'),
+    description: value('f-description'),
+    groupId: checked('group') || null,
+    interpreter: value('f-interpreter'),
+    args: value('f-args'),
+    cwd: value('f-cwd'),
   };
-  const icon = (name: string): string => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ''}</svg>`;
-  const iconButton = (action: string, id: string, name: string, label: string, extra = ''): string =>
-    `<button class="icon-btn ${extra}" data-action="${action}" data-id="${esc(id)}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
+  script.form = form;
+  const isFile = form.type === 'file';
+  el('hint').innerHTML = hintHtml(isFile ? form : { ...form, interpreter: '' }, kinds);
+  el('key-preview').innerHTML = previewKeyHtml(form, groups, script.id !== null);
+  el<HTMLInputElement>('f-name').placeholder = defaultName(form);
+  el('interpreter').classList.toggle('hidden', !isFile);
+  el('more-label').textContent = isFile ? 'Interpreter, folder, description' : 'Description';
+  // A command has to have a folder, so there the field is in sight; for a file it is one of the details.
+  const place = el(isFile ? 'cwd-file' : 'cwd-command');
+  if (el('cwd').parentElement !== place) place.append(el('cwd'));
+  el<HTMLInputElement>('f-cwd').placeholder = isFile ? 'The folder of the script' : '~/code/my-app';
+}
 
-  /**
-   * Runs a change that redraws the button in focus, then puts the focus on its new copy. Not when the page itself has
-   * no focus: after a run it belongs to the terminal.
-   */
-  function keepFocus(redraw: () => void): void {
-    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    redraw();
-    if (focused && !focused.isConnected && document.hasFocus()) focusCopy(focused);
+function syncGroup(): void {
+  el('group-preview').className = hueClass(HUES.find((h) => h === checked('hue')));
+  el('group-name').textContent = value('f-name').trim() || 'New group';
+}
+
+function syncModal(): void {
+  if (modal?.kind === 'script') syncScript(modal);
+  else if (modal) syncGroup();
+}
+
+/** Tab goes round inside the dialog: from its last control to the first, and back. */
+function trapTab(e: KeyboardEvent): void {
+  const controls = [...el('modal-root').querySelectorAll<HTMLElement>('button, input, textarea, summary')].filter((c) => c.offsetParent && !(c instanceof HTMLInputElement && c.type === 'radio' && !c.checked));
+  const [first, last] = [controls[0], controls.at(-1)];
+  const inside = el('modal-root').contains(document.activeElement);
+  const next = e.shiftKey ? (!inside || document.activeElement === first ? last : null) : !inside || document.activeElement === last ? first : null;
+  if (!next) return;
+  e.preventDefault();
+  next.focus();
+}
+
+function save(): void {
+  if (modal?.kind === 'script') {
+    const { target, type, name, description, groupId, interpreter, args, cwd } = modal.form;
+    const what = type === 'file' ? { path: target, command: '' } : { path: '', command: target };
+    post({ type: 'saveScript', draft: { id: modal.id, type, ...what, name, description, groupId, interpreter, args, cwd } });
+  } else if (modal) {
+    post({ type: 'saveGroup', draft: { id: modal.id, name: value('f-name'), hue: HUES.find((h) => h === checked('hue')) ?? 'violet' } });
   }
+}
 
-  /** Focuses the button on the page that does what `button` did before it was redrawn. */
-  function focusCopy(button: HTMLElement): void {
-    const { action, id } = button.dataset;
-    if (action) [...document.querySelectorAll<HTMLElement>('[data-action]')].find((b) => b.dataset['action'] === action && b.dataset['id'] === id)?.focus({ preventScroll: true });
-  }
+const editScript = (script: ScriptView): void => openModal({ kind: 'script', id: script.id, form: formOf(script) });
 
-  const persist = (): void => api.setState({ collapsed: [...collapsed] });
+/** A script that has lost its file or folder: its dialog, with the picker on top. */
+function find(script: ScriptView): void {
+  editScript(script);
+  post(script.missing === script.path ? { type: 'pick', target: 'file', from: script.path } : { type: 'pick', target: 'folder', from: script.cwd });
+}
 
-  // ---------- list ----------
+function picked(target: 'file' | 'folder', path: string): void {
+  // The dialog may have been closed while the file picker was open.
+  if (modal?.kind !== 'script') return;
+  if (target === 'file') modal.form = { ...modal.form, type: 'file', auto: false };
+  el<HTMLInputElement>(target === 'file' ? 'f-target' : 'f-cwd').value = path;
+  syncScript(modal);
+}
 
-  function matches(s: ScriptView): boolean {
-    const q = query.trim().toLowerCase();
-    return !q || `${s.name} ${s.description} ${s.path} ${s.command} ${s.cwd} ${s.kind.label}`.toLowerCase().includes(q);
-  }
+/** The new group is shown at once: the state that has it comes a moment later. */
+function groupSaved(id: string, group: Modal & { kind: 'group' }): void {
+  if (!group.back) return closeModal();
+  if (!groups.some((g) => g.id === id)) groups = [...groups, { id, name: value('f-name').trim(), hue: HUES.find((h) => h === checked('hue')) ?? 'violet' }];
+  group.back.form = { ...group.back.form, groupId: id };
+  closeModal();
+}
 
-  function cardHtml(s: ScriptView): string {
-    const isFile = s.type === 'file';
-    const line = [isFile ? s.path : s.command, s.args].filter(Boolean).join(' ');
-    const run = s.missing
-      ? `<button class="run" disabled title="${esc(s.missing)} is not on disk">${icon('play')}Run</button>`
-      : `<button class="run" data-action="run" data-id="${esc(s.id)}" title="Run in a terminal${s.args ? `, with ${esc(s.args)}` : ''}">${icon('play')}Run</button>`;
-    return `<article class="card h-${s.kind.hue}${s.missing ? ' missing' : ''}">
-  <div class="card-top">
-    <div class="badge" aria-hidden="true">${esc(s.kind.short)}</div>
-    <div class="meta">
-      <h3 tabindex="0">${esc(s.name)}</h3>
-      <div class="tip" role="tooltip">
-        <strong>${esc(s.name)}</strong>
-        ${s.description ? `<p class="tip-desc">${esc(s.description)}</p>` : ''}
-        ${isFile ? `<code>${esc(line)}</code>` : `<code class="cmd">$ ${esc(line)}</code><code>${esc(s.cwd)}</code>`}
-      </div>
-    </div>
-    <div class="tools">
-      ${isFile ? iconButton('open-file', s.id, 'open', 'Open the file') : ''}
-      ${iconButton('reveal', s.id, 'reveal', isFile ? 'Reveal in file manager' : 'Reveal the folder in file manager')}
-      ${iconButton('edit-script', s.id, 'edit', 'Edit')}
-      ${iconButton('remove-script', s.id, 'trash', 'Remove from Scriptor', 'danger')}
-    </div>
-  </div>
-  <div class="card-foot">
-    <div class="facts">
-      <span class="chip">${esc(s.kind.label)}</span>
-      ${s.missing ? `<span class="chip warn">${icon('alert')}Not found</span>` : `<span class="when">${esc(ago(s.lastRunAt))}</span>`}
-    </div>
-    <div class="runs">${s.missing ? '' : iconButton('run-with-args', s.id, 'args', 'Run with arguments…')}${run}</div>
-  </div>
-</article>`;
-  }
+// ---------- toasts ----------
 
-  function sectionHtml(opts: { id: string; title: string; hue: Hue | null; items: ScriptView[]; total: number; group: GroupView | null }): string {
-    const { group, items } = opts;
-    const open = !collapsed.has(opts.id) || !!query.trim();
-    const head = group
-      ? `<button class="fold${open ? ' open' : ''}" data-action="fold" data-id="${esc(opts.id)}" aria-expanded="${open}" aria-label="Toggle ${esc(group.name)}">${icon('chevron')}</button>
-    <span class="dot"></span><h2>${esc(group.name)}</h2><span class="count">${opts.total}</span>
-    <span class="spacer"></span>
-    ${opts.total ? `<button class="btn tint" data-action="run-group" data-id="${esc(group.id)}" title="Open every script of the group, each in its own terminal">${icon('all')}Run all</button>` : ''}
-    ${iconButton('add-script', group.id, 'plus', 'Add a script to this group')}
-    ${iconButton('edit-group', group.id, 'edit', 'Edit the group')}
-    ${iconButton('remove-group', group.id, 'trash', 'Remove the group', 'danger')}`
-      : `<span class="dot plain"></span><h2>${esc(opts.title)}</h2><span class="count">${opts.total}</span>`;
-    const body = items.length
-      ? `<div class="cards">${items.map(cardHtml).join('')}</div>`
-      : `<div class="hint">${group ? `No scripts in this group yet. <button class="link" data-action="add-script" data-id="${esc(group.id)}">Add one</button>` : ''}</div>`;
-    return `<section class="group h-${opts.hue ?? 'slate'}">
-  <div class="group-head">${head}</div>
-  ${open ? body : ''}
-</section>`;
-  }
+function toast(kind: 'ok' | 'error', text: string): void {
+  const node = document.createElement('div');
+  node.className = `toast ${kind}`;
+  node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  node.innerHTML = `${icon(kind === 'error' ? 'alert' : 'check')}<span>${esc(text)}</span>`;
+  el('toasts').appendChild(node);
+  setTimeout(() => node.remove(), 4200);
+}
 
-  function emptyHtml(): string {
-    return `<div class="empty">
-  <div class="empty-art" aria-hidden="true">
-    <svg viewBox="0 0 220 150" width="220" height="150">
-      <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cf6"/><stop offset="1" stop-color="#4c9aff"/></linearGradient></defs>
-      <rect x="14" y="22" width="150" height="96" rx="14" fill="url(#g1)" opacity=".16"/>
-      <rect x="14" y="22" width="150" height="96" rx="14" fill="none" stroke="url(#g1)" stroke-width="2"/>
-      <circle cx="30" cy="38" r="4" fill="#ef5b6b"/><circle cx="44" cy="38" r="4" fill="#e5a93d"/><circle cx="58" cy="38" r="4" fill="#3fb97a"/>
-      <path d="M32 62l12 10-12 10" fill="none" stroke="url(#g1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="54" y="78" width="46" height="5" rx="2.5" fill="url(#g1)"/><rect x="32" y="96" width="86" height="5" rx="2.5" fill="currentColor" opacity=".18"/>
-      <circle cx="160" cy="104" r="30" fill="#3fb97a"/><polygon points="151 90 177 104 151 118" fill="#fff"/>
-    </svg>
-  </div>
-  <h2>Your scripts, one click away</h2>
-  <p>Add any <code>.sh</code>, <code>.js</code>, <code>.py</code> or other script, or a command like <code>npm run dev</code> in a folder, put related ones in a group, and run them in a terminal as if you had typed them yourself.</p>
-  <div class="empty-actions">
-    <button class="btn primary lg" data-action="add-script">${icon('plus')}Add script</button>
-    <button class="btn ghost lg" data-action="import">${icon('import')}Import from project</button>
-    <button class="btn ghost lg" data-action="add-group">${icon('folderPlus')}New group</button>
-  </div>
-</div>`;
-  }
+// ---------- events ----------
 
-  function renderList(): void {
-    const list = el('list');
-    if (!loaded) {
-      list.innerHTML = '';
-      return;
-    }
-    el('stats').textContent = scripts.length || groups.length ? `${plural(scripts.length, 'script')} · ${plural(groups.length, 'group')}` : '';
-    el('top-tools').classList.toggle('hidden', !scripts.length && !groups.length);
-    if (!scripts.length && !groups.length) {
-      list.innerHTML = emptyHtml();
-      return;
-    }
-    const searching = !!query.trim();
-    const parts: string[] = [];
-    for (const group of groups) {
-      const all = scripts.filter((s) => s.groupId === group.id);
-      const items = all.filter(matches);
-      if (searching && !items.length) continue;
-      parts.push(sectionHtml({ id: group.id, title: group.name, hue: group.hue, items, total: all.length, group }));
-    }
-    const loose = scripts.filter((s) => !s.groupId);
-    const looseItems = loose.filter(matches);
-    if (looseItems.length) parts.push(sectionHtml({ id: '_loose', title: groups.length ? 'Ungrouped' : 'Scripts', hue: null, items: looseItems, total: loose.length, group: null }));
-    list.innerHTML = parts.length ? parts.join('') : `<div class="empty small">${icon('search')}<p>Nothing matches “${esc(query.trim())}”.</p></div>`;
-  }
+const actions: Record<string, (target: HTMLElement) => void> = {
+  'add-script': (t) => openModal({ kind: 'script', id: null, form: newForm({ groupId: t.dataset['id'] || null }) }),
+  import: () => post({ type: 'import' }),
+  'add-group': () => openModal({ kind: 'group', id: null, back: null }),
+  'new-group-here': () => modal?.kind === 'script' && openModal({ kind: 'group', id: null, back: modal }),
+  'edit-script': (t) => {
+    const script = scriptOf(t.dataset['id']);
+    if (script) editScript(script);
+  },
+  'edit-group': (t) => openModal({ kind: 'group', id: t.dataset['id'] ?? null, back: null }),
+  find: (t) => {
+    const script = scriptOf(t.dataset['id']);
+    if (script) find(script);
+  },
+  menu: (t) => {
+    const script = scriptOf(t.dataset['id']);
+    if (script) openMenu(script, t.getBoundingClientRect());
+  },
+  run: (t) => post({ type: 'run', id: t.dataset['id'] ?? '', args: null }),
+  'run-choice': (t) => post({ type: 'runChoice', id: t.dataset['id'] ?? '', name: t.dataset['name'] ?? '', value: t.dataset['value'] ?? '' }),
+  'run-with-args': (t) => {
+    const script = scriptOf(t.dataset['id']);
+    if (script) openBar(`${script.name} `, script.id);
+  },
+  'run-bar': () => useRow(rows[active]),
+  row: (t) => useRow(rows[Number(t.dataset['id'])]),
+  'edit-args': (t) => {
+    const recent = recentOf(t);
+    if (recent) openBar(`${recent.script.name} ${recent.args}`, recent.script.id);
+  },
+  'forget-args': (t) => {
+    const recent = recentOf(t);
+    if (recent) post({ type: 'forgetArgs', id: recent.script.id, args: recent.args });
+  },
+  'run-group': (t) => post({ type: 'runGroup', id: t.dataset['id'] ?? '' }),
+  'open-file': (t) => post({ type: 'openFile', id: t.dataset['id'] ?? '' }),
+  reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),
+  'remove-script': (t) => post({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
+  'remove-group': (t) => post({ type: 'removeGroup', id: t.dataset['id'] ?? '' }),
+  'browse-file': () => post({ type: 'pick', target: 'file', from: value('f-target') }),
+  'browse-folder': () => post({ type: 'pick', target: 'folder', from: value('f-cwd') }),
+  'switch-type': () => {
+    if (modal?.kind !== 'script') return;
+    modal.form = { ...modal.form, type: modal.form.type === 'file' ? 'command' : 'file', auto: false };
+    syncScript(modal);
+    el('f-target').focus();
+  },
+  fold: (t) => {
+    const id = t.dataset['id'] ?? '';
+    if (!collapsed.delete(id)) collapsed.add(id);
+    api.setState({ collapsed: [...collapsed] });
+    keepFocus(renderBoard);
+  },
+  save,
+  close: closeModal,
+};
 
-  // ---------- modal ----------
+document.addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-action]') : null;
+  const action = target?.dataset['action'] ?? '';
+  if (action !== 'menu') closeMenu();
+  // The backdrop closes the dialog only when the press began on it: a selection dragged out of a field ends here too.
+  if (target && action !== 'backdrop') actions[action]?.(target);
+});
 
-  function field(label: string, control: string, note = ''): string {
-    return `<div class="field"><label>${label}${note ? `<i>${note}</i>` : ''}</label>${control}</div>`;
-  }
+document.addEventListener('mousedown', (e) => {
+  if (!(e.target instanceof Element)) return;
+  if (e.target.matches('[data-action="backdrop"]')) closeModal();
+  // The field keeps the focus while its suggestions are clicked.
+  if (el('suggestions').contains(e.target)) e.preventDefault();
+});
 
-  function formOf(script: ScriptView | null, groupId: string | null): ScriptForm {
-    if (!script) return { type: 'file', name: '', path: '', command: '', description: '', groupId, interpreter: '', args: '', cwd: '' };
-    const { type, name, path, command, description, interpreter, args, cwd } = script;
-    return { type, name, path, command, description, groupId: script.groupId, interpreter, args, cwd };
-  }
+document.addEventListener('contextmenu', (e) => {
+  const key = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-key]') : null;
+  const script = scriptOf(key?.dataset['key']);
+  if (!script) return;
+  e.preventDefault();
+  openMenu(script, { right: e.clientX, top: e.clientY, bottom: e.clientY });
+});
 
-  /** The dialog as filled in; fields the current layout does not show keep what the form had. */
-  function readForm(form: ScriptForm): ScriptForm {
-    const read = (id: string, fallback: string): string => document.getElementById(id) instanceof HTMLInputElement ? value(id) : fallback;
-    return {
-      type: form.type,
-      name: value('f-name'),
-      path: read('f-path', form.path),
-      command: read('f-command', form.command),
-      description: el<HTMLTextAreaElement>('f-description').value,
-      groupId: value('f-group') || null,
-      interpreter: read('f-interpreter', form.interpreter),
-      args: read('f-args', form.args),
-      cwd: value('f-cwd'),
-    };
-  }
+document.addEventListener('input', (e) => {
+  if (e.target !== bar()) return syncModal();
+  const pinned = scriptOf(preferred ?? undefined);
+  setBar(bar().value, pinned && bar().value.toLowerCase().startsWith(pinned.name.toLowerCase()) ? pinned.id : null);
+});
 
-  const namePlaceholder = (form: Pick<ScriptForm, 'type' | 'path' | 'command'>): string =>
-    form.type === 'file' ? basename(form.path) || 'Defaults to the file name' : form.command.trim() || 'Defaults to the command';
+el('app').addEventListener('focusin', (e) => e.target === bar() && renderBar());
+el('app').addEventListener('focusout', (e) => el('bar').contains(e.target as Node) && setTimeout(renderBar));
 
-  const folderField = (form: ScriptForm, label: string, placeholder: string, note: string): string =>
-    field(label, `<div class="row"><input id="f-cwd" type="text" spellcheck="false" autocomplete="off" placeholder="${placeholder}" value="${esc(form.cwd)}"><button class="btn ghost" data-action="browse-folder">${icon('folder')}Browse…</button></div>`, note);
-
-  function scriptModalHtml(script: ScriptView | null, form: ScriptForm): string {
-    const isFile = form.type === 'file';
-    const detected = script?.type === 'file' && script.path === form.path ? (script.detected ? `Detected: ${esc(script.detected)}` : 'Runs the file itself') : 'Picked by the file extension';
-    const groupOptions = [`<option value="">No group</option>`, ...groups.map((g) => `<option value="${esc(g.id)}"${g.id === form.groupId ? ' selected' : ''}>${esc(g.name)}</option>`)].join('');
-    const advanced = !!(form.interpreter || form.cwd);
-    const tab = (type: ScriptType, label: string, name: string): string =>
-      `<button class="${form.type === type ? 'on' : ''}" data-action="set-type" data-id="${type}" aria-pressed="${form.type === type}">${icon(name)}${label}</button>`;
-    const what = isFile
-      ? field('Script file', `<div class="row"><input id="f-path" type="text" spellcheck="false" autocomplete="off" placeholder="/path/to/script.sh   or   ~/bin/backup.py" value="${esc(form.path)}"><button class="btn ghost" data-action="browse-file">${icon('folder')}Browse…</button></div>`)
-      : `${field('Command', `<input id="f-command" class="mono" type="text" spellcheck="false" autocomplete="off" placeholder="npm run dev   or   docker compose up -d" value="${esc(form.command)}">`)}
-  ${folderField(form, 'Folder', '/path/to/project   or   ~/code/app', 'runs here')}`;
-    const subtitle = isFile ? 'Choose a file on this computer, or type its path.' : 'Any command line, run in the folder you choose.';
-    return `<div class="modal-head">
-  <div class="modal-ico">${icon(script ? 'edit' : 'plus')}</div>
-  <div><h2 id="modal-title">${script ? 'Edit script' : 'Add script'}</h2><p>${script ? 'Change how this script is shown and run.' : subtitle}</p></div>
-  <button class="icon-btn" data-action="close" aria-label="Close">${icon('close')}</button>
-</div>
-<div class="modal-body">
-  <div class="seg" role="group" aria-label="What to run">${tab('file', 'Script file', 'script')}${tab('command', 'Command', 'terminal')}</div>
-  ${what}
-  ${field('Default arguments', `<input id="f-args" type="text" spellcheck="false" autocomplete="off" placeholder="--verbose   or   --env \${input:env|dev|prod}" value="${esc(form.args)}">`, 'optional')}
-  ${field('Name', `<input id="f-name" type="text" autocomplete="off" placeholder="${esc(namePlaceholder(form))}" value="${esc(form.name)}">`, 'optional')}
-  ${field('Description', `<textarea id="f-description" rows="2" placeholder="What does this script do?">${esc(form.description)}</textarea>`, 'optional')}
-  ${field('Group', `<div class="select"><select id="f-group">${groupOptions}</select>${icon('chevron')}</div>`)}
-  ${
-    isFile
-      ? `<details class="adv"${advanced ? ' open' : ''}>
-    <summary>${icon('chevron')}Advanced</summary>
-    ${field('Interpreter', `<input id="f-interpreter" type="text" spellcheck="false" autocomplete="off" placeholder="${detected}" value="${esc(form.interpreter)}">`, 'optional')}
-    ${folderField(form, 'Working directory', 'The folder of the script', 'optional')}
-  </details>`
-      : ''
-  }
-</div>
-<div class="modal-foot">
-  <button class="btn ghost" data-action="close">Cancel</button>
-  <button class="btn primary" data-action="save">${icon('check')}${script ? 'Save changes' : 'Save script'}</button>
-</div>`;
-  }
-
-  function groupModalHtml(group: GroupView | null): string {
-    const hue = group?.hue ?? HUES[groups.length % HUES.length] ?? 'violet';
-    const swatches = HUES.map((h) => `<label class="swatch h-${h}" title="${h}"><input type="radio" name="hue" value="${h}"${h === hue ? ' checked' : ''}><span>${icon('check')}</span></label>`).join('');
-    return `<div class="modal-head">
-  <div class="modal-ico">${icon(group ? 'edit' : 'folderPlus')}</div>
-  <div><h2 id="modal-title">${group ? 'Edit group' : 'New group'}</h2><p>Keep related scripts together and run them all at once.</p></div>
-  <button class="icon-btn" data-action="close" aria-label="Close">${icon('close')}</button>
-</div>
-<div class="modal-body">
-  ${field('Name', `<input id="f-name" type="text" autocomplete="off" placeholder="Deploy, Backups, Dev stack…" value="${esc(group?.name ?? '')}">`)}
-  ${field('Color', `<div class="swatches">${swatches}</div>`)}
-</div>
-<div class="modal-foot">
-  <button class="btn ghost" data-action="close">Cancel</button>
-  <button class="btn primary" data-action="save">${icon('check')}${group ? 'Save changes' : 'Create group'}</button>
-</div>`;
-  }
-
-  function openModal(next: Modal): void {
-    if (!modal) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    modal = next;
-    const root = el('modal-root');
-    root.innerHTML = `<div class="overlay" data-action="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${
-      next.kind === 'script' ? scriptModalHtml(next.script, next.form) : groupModalHtml(next.group)
-    }</div></div>`;
-    const first = el<HTMLInputElement>(next.kind === 'group' ? 'f-name' : next.form.type === 'file' ? 'f-path' : 'f-command');
-    first.focus();
-    first.select();
-  }
-
-  function closeModal(): void {
-    modal = null;
-    el('modal-root').innerHTML = '';
-    if (opener?.isConnected) opener.focus();
-    else if (opener) focusCopy(opener);
-    opener = null;
-  }
-
-  /** Tab goes round inside the dialog: from its last control to the first, and back. */
-  function trapTab(e: KeyboardEvent): void {
-    const controls = [...el('modal-root').querySelectorAll<HTMLElement>('button, input, select, textarea, summary')];
-    const [first, last] = [controls[0], controls.at(-1)];
-    const inside = el('modal-root').contains(document.activeElement);
-    const next = e.shiftKey ? (!inside || document.activeElement === first ? last : null) : !inside || document.activeElement === last ? first : null;
-    if (!next) return;
+document.addEventListener('keydown', (e) => {
+  if (menuOpen()) menuKey(e);
+  else if (modal) {
+    if (e.key === 'Escape') closeModal();
+    else if (e.key === 'Tab') trapTab(e);
+    else if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.isComposing) save();
+  } else if (e.target === bar()) barKey(e);
+  else if (e.key === '/') {
     e.preventDefault();
-    next.focus();
+    bar().focus();
   }
+});
 
-  const value = (id: string): string => el<HTMLInputElement>(id).value;
+window.addEventListener('scroll', closeMenu, { passive: true });
+window.addEventListener('resize', closeMenu);
+window.addEventListener('blur', closeMenu);
 
-  function save(): void {
-    if (!modal) return;
-    if (modal.kind === 'script') {
-      api.postMessage({ type: 'saveScript', draft: { id: modal.script?.id ?? null, ...readForm(modal.form) } });
-    } else {
-      const hue = HUES.find((h) => h === document.querySelector<HTMLInputElement>('input[name="hue"]:checked')?.value) ?? 'violet';
-      api.postMessage({ type: 'saveGroup', draft: { id: modal.group?.id ?? null, name: value('f-name'), hue } });
-    }
-  }
-
-  // ---------- toasts ----------
-
-  function toast(kind: 'ok' | 'error', text: string): void {
-    const node = document.createElement('div');
-    node.className = `toast ${kind}`;
-    node.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-    node.innerHTML = `${icon(kind === 'error' ? 'alert' : 'check')}<span>${esc(text)}</span>`;
-    el('toasts').appendChild(node);
-    setTimeout(() => node.remove(), 4200);
-  }
-
-  // ---------- events ----------
-
-  const actions: Record<string, (target: HTMLElement) => void> = {
-    'add-script': (t) => openModal({ kind: 'script', script: null, form: formOf(null, t.dataset['id'] ?? null) }),
-    import: () => api.postMessage({ type: 'import' }),
-    'add-group': () => openModal({ kind: 'group', group: null }),
-    'edit-script': (t) => {
-      const script = scripts.find((s) => s.id === t.dataset['id']);
-      if (script) openModal({ kind: 'script', script, form: formOf(script, null) });
-    },
-    'edit-group': (t) => {
-      const group = groups.find((g) => g.id === t.dataset['id']);
-      if (group) openModal({ kind: 'group', group });
-    },
-    run: (t) => api.postMessage({ type: 'run', id: t.dataset['id'] ?? '' }),
-    'run-with-args': (t) => api.postMessage({ type: 'runWithArgs', id: t.dataset['id'] ?? '' }),
-    'run-group': (t) => api.postMessage({ type: 'runGroup', id: t.dataset['id'] ?? '' }),
-    'open-file': (t) => api.postMessage({ type: 'openFile', id: t.dataset['id'] ?? '' }),
-    reveal: (t) => api.postMessage({ type: 'reveal', id: t.dataset['id'] ?? '' }),
-    'remove-script': (t) => api.postMessage({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
-    'remove-group': (t) => api.postMessage({ type: 'removeGroup', id: t.dataset['id'] ?? '' }),
-    'browse-file': () => api.postMessage({ type: 'pick', target: 'file', from: value('f-path') }),
-    'browse-folder': () => api.postMessage({ type: 'pick', target: 'folder', from: value('f-cwd') }),
-    'set-type': (t) => {
-      const type = t.dataset['id'] === 'command' ? 'command' : 'file';
-      if (modal?.kind === 'script' && modal.form.type !== type) openModal({ ...modal, form: { ...readForm(modal.form), type } });
-    },
-    fold: (t) => {
-      const id = t.dataset['id'] ?? '';
-      if (!collapsed.delete(id)) collapsed.add(id);
-      persist();
-      keepFocus(renderList);
-    },
-    save,
-    close: closeModal,
-  };
-
-  document.addEventListener('click', (e) => {
-    const target = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-action]') : null;
-    if (!target) return;
-    const action = target.dataset['action'] ?? '';
-    // The backdrop closes the dialog only when it is itself what was clicked, not something inside it.
-    if (action === 'backdrop') {
-      if (e.target === target) closeModal();
+window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
+  const m = e.data;
+  switch (m.type) {
+    case 'state':
+      groups = m.groups;
+      scripts = m.scripts;
+      kinds = m.kinds;
+      loaded = true;
+      closeMenu();
+      keepFocus(renderBoard);
+      renderBar();
+      // The group whose dialog is open was removed.
+      if (modal?.kind === 'group' && modal.id !== null && !groups.some((g) => g.id === (modal as Modal).id)) closeModal();
       return;
+    case 'picked':
+      return picked(m.target, m.path);
+    case 'addScript':
+      return openModal({ kind: 'script', id: null, form: newForm({ groupId: m.groupId }) });
+    case 'addGroup':
+      return openModal({ kind: 'group', id: null, back: null });
+    case 'editScript': {
+      const script = scriptOf(m.id);
+      return script && editScript(script);
     }
-    actions[action]?.(target);
-  });
-
-  document.addEventListener('input', (e) => {
-    if (e.target instanceof HTMLInputElement && e.target.id === 'f-path') el<HTMLInputElement>('f-name').placeholder = namePlaceholder({ type: 'file', path: e.target.value, command: '' });
-    if (e.target instanceof HTMLInputElement && e.target.id === 'f-command') el<HTMLInputElement>('f-name').placeholder = namePlaceholder({ type: 'command', path: '', command: e.target.value });
-    if (e.target instanceof HTMLInputElement && e.target.id === 'q') {
-      query = e.target.value;
-      renderList();
+    case 'editGroup':
+      return groups.some((g) => g.id === m.id) ? openModal({ kind: 'group', id: m.id, back: null }) : undefined;
+    case 'saved':
+      return modal?.kind === 'group' && m.groupId !== null ? groupSaved(m.groupId, modal) : closeModal();
+    case 'toast':
+      return toast(m.kind, m.text);
+    default: {
+      const unreachable: never = m;
+      return unreachable;
     }
-  });
+  }
+});
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal) closeModal();
-    else if (e.key === 'Tab' && modal) trapTab(e);
-    else if (e.key === 'Enter' && modal && e.target instanceof HTMLInputElement && e.target.type === 'text') save();
-    else if (e.key === '/' && !modal && !(e.target instanceof HTMLInputElement)) {
-      e.preventDefault();
-      el('q').focus();
-    }
-  });
+// ---------- boot ----------
 
-  window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
-    const m = e.data;
-    switch (m.type) {
-      case 'state':
-        groups = m.groups;
-        scripts = m.scripts;
-        loaded = true;
-        keepFocus(renderList);
-        return;
-      case 'picked': {
-        // The dialog may have been closed, or switched to a command, while the file picker was open.
-        const input = document.getElementById(m.target === 'file' ? 'f-path' : 'f-cwd');
-        if (!(input instanceof HTMLInputElement)) return;
-        input.value = m.path;
-        if (m.target === 'file') el<HTMLInputElement>('f-name').placeholder = basename(m.path);
-        return;
-      }
-      case 'addScript':
-        return openModal({ kind: 'script', script: null, form: formOf(null, m.groupId) });
-      case 'addGroup':
-        return openModal({ kind: 'group', group: null });
-      case 'editScript': {
-        const script = scripts.find((s) => s.id === m.id);
-        return script ? openModal({ kind: 'script', script, form: formOf(script, null) }) : undefined;
-      }
-      case 'editGroup': {
-        const group = groups.find((g) => g.id === m.id);
-        return group ? openModal({ kind: 'group', group }) : undefined;
-      }
-      case 'saved':
-        closeModal();
-        return;
-      case 'toast':
-        toast(m.kind, m.text);
-        return;
-      default: {
-        const unreachable: never = m;
-        return unreachable;
-      }
-    }
-  });
-
-  // ---------- boot ----------
-
-  el('app').innerHTML = `<header class="top">
-  <div class="brand">
-    <div class="logo" aria-hidden="true">${icon('script')}</div>
-    <div><h1>Scriptor</h1><p id="stats">Your scripts, one click away</p></div>
-  </div>
-  <div id="top-tools" class="top-tools hidden">
-    <label class="search">${icon('search')}<input id="q" type="text" placeholder="Search scripts   ( / )" autocomplete="off" spellcheck="false" aria-label="Search scripts"></label>
-    <button class="btn ghost" data-action="import" title="Add scripts from package.json, Makefile and script folders">${icon('import')}Import</button>
-    <button class="btn ghost" data-action="add-group">${icon('folderPlus')}New group</button>
-    <button class="btn primary" data-action="add-script">${icon('plus')}Add script</button>
-  </div>
+el('app').innerHTML = `<header id="top" class="top hidden">
+  <h1>What are we running?</h1>
+  ${button({ action: 'import', label: 'Import', icon: 'import', title: 'Add scripts from package.json, Makefile and script folders' })}
+  ${button({ action: 'add-script', label: 'Add', icon: 'plus', title: 'Add a script or a command' })}
 </header>
-<main id="list"></main>
+<div id="bar" class="bar hidden">
+  <div class="bar-field">
+    <span class="prompt" aria-hidden="true">›</span>
+    <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" aria-label="Run a script: its name, then any arguments" placeholder="Type a name, then any arguments" title="Press / to come here" autocomplete="off" spellcheck="false">
+    ${button({ action: 'run-bar', label: 'Run', icon: 'enter', loud: true })}
+  </div>
+  <div id="suggestions" class="suggestions hidden"></div>
+</div>
+<main id="board"></main>
+<div id="menu" class="menu hidden" role="menu"></div>
 <div id="modal-root"></div>
 <div id="toasts" aria-live="polite"></div>`;
 
-  // "Ran 5 min ago" ages while the page stays open; skip it while the tooltip of a focused name is open.
-  setInterval(() => !modal && !el('list').querySelector('h3:focus') && keepFocus(renderList), 30000);
-  api.postMessage({ type: 'ready' });
-})();
+// "5 min ago" ages while the page stays open; not while something is open over the board.
+setInterval(() => !modal && !menuOpen() && !rows.length && keepFocus(renderBoard), 30000);
+post({ type: 'ready' });

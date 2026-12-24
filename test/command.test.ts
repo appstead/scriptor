@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { KNOWN_EXTENSIONS, buildCommand, expandHome, interpreterOf, isKnownFile, kindOf, locationOf, needsDashes, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
+import { KNOWN_EXTENSIONS, buildCommand, expandHome, interpreterOf, isKnownFile, kindOf, locationOf, quote, requiredPaths, scriptKind, shellKind, summaryOf, workDirOf } from '../src/core/command';
 
 const script = (path: string, extra: { interpreter?: string } = {}) => ({ type: 'file' as const, path, command: '', interpreter: '', ...extra });
 const command = (line: string, cwd: string) => ({ type: 'command' as const, path: '', command: line, interpreter: '', cwd });
@@ -46,9 +46,9 @@ test('buildCommand runs a bare file with & in PowerShell and plain in other shel
 });
 
 test('kindOf describes a known file and falls back for others', () => {
-  assert.deepEqual([kindOf('/x/a.py').label, kindOf('/x/a.py').short], ['Python', 'PY']);
-  assert.deepEqual([kindOf('/x/a.rs').label, kindOf('/x/a.rs').short], ['RS', 'RS']);
-  assert.equal(kindOf('/x/tool').short, 'EXE');
+  assert.deepEqual([kindOf('/x/a.py').label, kindOf('/x/a.py').interpreter('linux')], ['Python', 'python3']);
+  assert.deepEqual([kindOf('/x/a.rs').label, kindOf('/x/a.rs').interpreter('linux')], ['RS', null]);
+  assert.equal(kindOf('/x/tool').label, 'Executable');
 });
 
 test('expandHome only touches a leading ~', () => {
@@ -66,7 +66,7 @@ test('a command runs in its folder, is checked by it and shows as Command', () =
   const c = command('npm run dev', '/code/app');
   assert.equal(workDirOf(c), '/code/app');
   assert.equal(locationOf(c), '/code/app');
-  assert.equal(scriptKind(c).short, 'CMD');
+  assert.equal(scriptKind(c).label, 'Command');
   const f = { ...script('/x/a.py'), cwd: '' };
   assert.equal(workDirOf(f), '/x');
   assert.equal(locationOf(f), '/x/a.py');
@@ -89,11 +89,6 @@ test('buildCommand adds the arguments to a command, and nothing when there are n
 test('summaryOf reads as the file or the command with its arguments', () => {
   assert.equal(summaryOf({ ...script('/x/a.py'), args: '-v' }), '/x/a.py -v');
   assert.equal(summaryOf({ ...command('make', '/app'), args: '' }), 'make');
-});
-
-test('needsDashes is about npm scripts that have no -- yet', () => {
-  for (const c of ['npm run dev', ' npm  test', 'npm start']) assert.equal(needsDashes(c), true, c);
-  for (const c of ['npm run dev -- --port 1', 'npm run dev --', 'npm install', 'pnpm run dev', 'yarn dev', 'make', '']) assert.equal(needsDashes(c), false, c);
 });
 
 test('the menus of the Explorer and the editor tabs are shown for the files Scriptor knows', () => {

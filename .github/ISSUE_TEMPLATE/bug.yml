@@ -1,0 +1,32 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Scriptor and VS Code (*About* or `code --version`).
+      placeholder: Scriptor 0.2.0, VS Code 1.120
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and shell
+      description: Say so if the window is in WSL, SSH or a dev container.
+      placeholder: Windows 11, PowerShell 7
+    validations:
+      required: true
+  - type: textarea
+    id: script
+    attributes:
+      label: The script or command
+      description: Its type and arguments, if the problem is with a run. Leave out passwords and tokens.

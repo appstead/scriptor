@@ -1,7 +1,7 @@
 {
   "name": "scriptor",
-  "displayName": "Scriptor",
-  "description": "A launchpad for your scripts and commands. Add any .sh, .js, .py or other script, or a command like npm run dev in a folder, group them, and run each one in a terminal with a click.",
+  "displayName": "Scriptor: Script & Command Runner",
+  "description": "Run your scripts and commands with a click, with any arguments. Keep .sh, .js, .py and npm scripts in groups, import them from package.json or a Makefile, and run each one in a terminal.",
   "version": "0.1.1",
   "publisher": "bondevn",
   "license": "MIT",
@@ -10,6 +10,10 @@
     "type": "git",
     "url": "https://github.com/appstead/scriptor.git"
   },
+  "homepage": "https://github.com/appstead/scriptor#readme",
+  "bugs": {
+    "url": "https://github.com/appstead/scriptor/issues"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -17,15 +21,22 @@
     "Other"
   ],
   "keywords": [
-    "scripts",
     "script runner",
+    "command runner",
+    "task runner",
+    "run script",
+    "scripts",
+    "npm scripts",
+    "package.json",
+    "makefile",
+    "arguments",
     "launcher",
+    "terminal",
     "shell",
     "bash",
     "python",
     "node",
-    "terminal",
-    "npm scripts",
+    "powershell",
     "automation"
   ],
   "icon": "media/icon.png",

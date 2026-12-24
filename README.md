@@ -1,6 +1,12 @@
 # Scriptor
 
-A launchpad for your scripts and commands. Keep any `.sh`, `.js`, `.py` (and more), or a command like `npm run dev` in a project folder, in one place, group them, and run each one in a terminal with a click, the same as if you had typed it yourself.
+Stop looking for that one script, and for the flags it needs. Scriptor keeps your scripts and commands in one place, in groups, and runs each one in a terminal with a click, the same as if you had typed it yourself.
+
+- **Any script or command**: `.sh`, `.js`, `.ts`, `.py`, `.ps1` and more, or a line like `npm run dev` in a project folder.
+- **Any arguments**: run with the default ones, others or none. The last ones you used are a keystroke away.
+- **Asks before it runs**: `deploy.py --env ${input:env|dev|staging|prod}` offers the list first.
+- **Ready in a minute**: import from `package.json`, a `Makefile` or a folder, or right-click a file in the Explorer.
+- **Yours**: a run is a plain line in your own terminal and shell. Files are never changed, and nothing is sent anywhere.
 
 ## Using it
 

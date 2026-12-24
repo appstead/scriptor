@@ -252,13 +252,15 @@
 
 **Навіщо.** Зараз 12 встановлень, у README немає жодного зображення, а назва не каже, що робить розширення.
 
+> GIF і скриншоти чекають на редизайн, щоб не знімати двічі.
+
 - [ ] GIF до 10 секунд: додати, ввести аргументи, запустити. Одразу під заголовком.
 - [ ] 2–3 скриншоти: дашборд, дерево, діалог. Темна тема й хоча б одна світла.
 - [ ] Зображення в `docs/images/`: `docs/**` не потрапляє до `.vsix`, а vsce перетворює відносні посилання на GitHub. Репозиторій публічний, тож вони відкриються.
-- [ ] `displayName`: `Scriptor: Script & Command Runner`.
-- [ ] `keywords`: додати `task runner`, `run script`, `command runner`, `arguments`, `makefile`, `package.json`.
-- [ ] Перший абзац README: яку проблему вирішує, потім можливості списком.
-- [ ] `bugs` і `homepage` у `package.json`, шаблони issue на GitHub.
+- [x] `displayName`: `Scriptor: Script & Command Runner`.
+- [x] `keywords`: додати `task runner`, `run script`, `command runner`, `arguments`, `makefile`, `package.json`.
+- [x] Перший абзац README: яку проблему вирішує, потім можливості списком.
+- [x] `bugs` і `homepage` у `package.json`, шаблони issue на GitHub.
 
 **Коміт:** `docs: show Scriptor in the readme`
 
@@ -268,7 +270,7 @@
 
 - [ ] Переконатися, що простір імен твій, і створити токен.
 - [ ] Опублікувати той самий `.vsix`: `npx ovsx publish <файл>`.
-- [ ] Додати цю команду до підказок наприкінці `scripts/release.mjs`.
+- [x] Додати цю команду до підказок наприкінці `scripts/release.mjs`.
 
 ### Реліз 0.2.0
 - [ ] Оновити GIF, якщо інтерфейс змінився, зібрати й опублікувати в обох каталогах.

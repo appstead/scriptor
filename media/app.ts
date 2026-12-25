@@ -1,6 +1,8 @@
 // Scriptor dashboard. The host sends the whole state; this page renders it from HTML strings and handles clicks
 // by event delegation on `data-action`. The run bar, the menu and the dialog live outside the board, so redrawing
 // the board never steals focus.
+import { afterOf, stepOf } from '../src/core/order.js';
+import type { Step } from '../src/core/order.js';
 import { onlyShown } from '../src/core/scope.js';
 import type { ScopeName, Shelf } from '../src/core/scope.js';
 import { HUES } from '../src/core/types.js';
@@ -42,6 +44,8 @@ let modal: Modal | null = null;
 /** What had the focus when the dialog or the menu was opened; it gets it back. */
 let opener: HTMLElement | null = null;
 
+/** What is on its way to another place. */
+let dragged: { kind: 'script' | 'group'; id: string } | null = null;
 let rows: BarRow[] = [];
 let active = 0;
 /** The script the bar was opened for: it wins over others of the same name. */
@@ -70,8 +74,8 @@ function focusCopy(old: HTMLElement): void {
   const { action, id, value: chosen } = old.dataset;
   if (!action) return;
   const same = (b: HTMLElement): boolean => b.dataset['action'] === action && b.dataset['id'] === id && b.dataset['value'] === chosen;
-  // Stop is gone once the script is over, and so is a choice while it runs: then the key itself.
-  const key = (b: HTMLElement): boolean => b.classList.contains('press') && b.dataset['id'] === id;
+  // Stop is gone once the script is over, and so is a choice while it runs: then the key itself, or the name of the group.
+  const key = (b: HTMLElement): boolean => b.matches('.press, .fold') && b.dataset['id'] === id;
   // A favorite has two keys: the focus stays on the one it was on, while that is there.
   const onTop = (b: HTMLElement): boolean => b.closest('.favorites') !== null;
   const buttons = [...document.querySelectorAll<HTMLElement>('[data-action]')];
@@ -105,7 +109,8 @@ function seek(): void {
 const groupHue = (): Hue => groups.find((g) => g.name === project)?.hue ?? HUES[groups.length % HUES.length] ?? 'violet';
 
 function renderBoard(): void {
-  if (!loaded) return;
+  // What is dragged has to stay on the page until it is dropped.
+  if (!loaded || dragged) return;
   const empty = !scripts.length && !groups.length;
   el('top').classList.toggle('hidden', empty);
   el('bar').classList.toggle('hidden', empty);
@@ -189,12 +194,102 @@ function recentOf(target: HTMLElement): { script: ScriptView; args: string } | n
   return row?.kind === 'run' && row.args !== null ? { script: row.script, args: row.args } : null;
 }
 
+// ---------- order ----------
+
+const siblingsIn = (groupId: string | null): ScriptView[] => shown().scripts.filter((s) => s.groupId === groupId);
+
+/** Moves the script or the group with this id by one, among those in sight. */
+function move(id: string | undefined, step: Step): void {
+  if (id === undefined) return;
+  const script = scriptOf(id);
+  const before = stepOf(script ? siblingsIn(script.groupId) : shown().groups, id, step);
+  if (before === undefined) return;
+  post(script ? { type: 'moveScript', id, groupId: script.groupId, before } : { type: 'moveGroup', id, before });
+}
+
+/** What a drop would do, and the edge that shows it. */
+interface Drop {
+  over: HTMLElement;
+  edge: 'above' | 'below' | 'left' | 'right' | 'into';
+  message: ClientMessage;
+}
+
+/** The key that is the nearest to the pointer; none over the head of the group, or when it has no keys. */
+function nearestKey(section: HTMLElement, { clientX: x, clientY: y }: DragEvent): HTMLElement | null {
+  const keys = [...section.querySelectorAll<HTMLElement>('[data-key]')].map((key) => ({ key, r: key.getBoundingClientRect() }));
+  const top = section.querySelector('.keys')?.getBoundingClientRect().top;
+  if (top === undefined || y < top) return null;
+  const away = (r: DOMRect): number => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+  return keys.sort((a, b) => away(a.r) - away(b.r))[0]?.key ?? null;
+}
+
+function dropAt(e: DragEvent): Drop | null {
+  // The favorites have the order of the groups: they are not a place of their own.
+  const section = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-group]') : null;
+  if (!dragged || !section) return null;
+  const { id } = dragged;
+  const groupId = section.dataset['group'] || null;
+  const middle = (r: DOMRect): { x: number; y: number } => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  if (dragged.kind === 'group') {
+    if (groupId === null) return null;
+    const above = e.clientY < middle(section.getBoundingClientRect()).y;
+    return { over: section, edge: above ? 'above' : 'below', message: { type: 'moveGroup', id, before: above ? groupId : afterOf(shown().groups, groupId) } };
+  }
+  const key = nearestKey(section, e);
+  const target = key?.dataset['key'];
+  if (!key || target === undefined) return { over: section, edge: 'into', message: { type: 'moveScript', id, groupId, before: null } };
+  const r = key.getBoundingClientRect();
+  // One key in a row: the next one is below it, not to the right.
+  const stacked = r.width * 2 > section.clientWidth;
+  const first = stacked ? e.clientY < middle(r).y : e.clientX < middle(r).x;
+  const edge = stacked ? (first ? 'above' : 'below') : first ? 'left' : 'right';
+  return { over: key, edge, message: { type: 'moveScript', id, groupId, before: first ? target : afterOf(siblingsIn(groupId), target) } };
+}
+
+function showDrop(drop: Drop | null): void {
+  for (const old of document.querySelectorAll<HTMLElement>('[data-drop]')) if (old !== drop?.over) delete old.dataset['drop'];
+  if (drop) drop.over.dataset['drop'] = drop.edge;
+}
+
+document.addEventListener('dragstart', (e) => {
+  const from = e.target instanceof HTMLElement ? e.target : null;
+  const key = from?.dataset['key'];
+  const group = from?.closest<HTMLElement>('[data-group]')?.dataset['group'];
+  if (key !== undefined) dragged = { kind: 'script', id: key };
+  else if (group && from?.matches('h2')) dragged = { kind: 'group', id: group };
+  else return;
+  closeMenu();
+  // A type of its own: the name is not dropped as text into the run bar or an editor.
+  e.dataTransfer?.setData('application/x-scriptor', dragged.id);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  from?.classList.add('dragged');
+});
+
+document.addEventListener('dragover', (e) => {
+  const drop = dropAt(e);
+  showDrop(drop);
+  if (drop) e.preventDefault();
+});
+
+document.addEventListener('drop', (e) => {
+  const drop = dropAt(e);
+  if (!drop) return;
+  e.preventDefault();
+  post(drop.message);
+});
+
+document.addEventListener('dragend', () => {
+  dragged = null;
+  showDrop(null);
+  renderBoard();
+});
+
 // ---------- menu ----------
 
 function openMenu(script: ScriptView, at: { right: number; top: number; bottom: number }): void {
   const menu = el('menu');
   if (menu.classList.contains('hidden')) opener = focused();
-  menu.innerHTML = menuHtml(script, runs.get(script.id));
+  menu.innerHTML = menuHtml(script, { run: runs.get(script.id), siblings: siblingsIn(script.groupId) });
   menu.classList.remove('hidden');
   const { width, height } = menu.getBoundingClientRect();
   const below = at.bottom + 6 + height <= window.innerHeight;
@@ -368,6 +463,8 @@ const actions: Record<string, (target: HTMLElement) => void> = {
     const script = scriptOf(t.dataset['id']);
     if (script) editScript(script);
   },
+  'move-up': (t) => move(t.dataset['id'], 'up'),
+  'move-down': (t) => move(t.dataset['id'], 'down'),
   'edit-group': (t) => openModal({ kind: 'group', id: t.dataset['id'] ?? null, back: null }),
   find: (t) => {
     const script = scriptOf(t.dataset['id']);
@@ -468,6 +565,11 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === 'Tab') trapTab(e);
     else if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.isComposing) save();
   } else if (e.target === bar()) barKey(e);
+  else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    const at = focused()?.closest<HTMLElement>('[data-key], [data-group]');
+    move(at?.dataset['key'] ?? at?.dataset['group'], e.key === 'ArrowUp' ? 'up' : 'down');
+    e.preventDefault();
+  }
   else if (e.key === '/') {
     e.preventDefault();
     bar().focus();

@@ -216,6 +216,22 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .blank { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 64px; border: 1px dashed var(--edge); border-radius: 14px; color: var(--muted); }
 .blank:hover { border-color: var(--c); color: var(--fg); }
 
+/* ---------- order ---------- */
+
+.dragged { opacity: 0.45; }
+.group { position: relative; }
+/* Where it goes: a line in the gap, or around the group that takes it at its end. */
+[data-drop]::after { content: ''; position: absolute; z-index: 2; border-radius: 2px; background: var(--ring); pointer-events: none; }
+[data-drop="left"]::after, [data-drop="right"]::after { top: 0; bottom: 0; width: 3px; }
+[data-drop="left"]::after { left: -9px; }
+[data-drop="right"]::after { right: -9px; }
+[data-drop="above"]::after, [data-drop="below"]::after { right: 0; left: 0; height: 3px; }
+[data-drop="above"]::after { top: -8px; }
+[data-drop="below"]::after { bottom: -8px; }
+.group[data-drop="above"]::after { top: -16px; }
+.group[data-drop="below"]::after { bottom: -16px; }
+[data-drop="into"]::after { inset: -7px -9px; border: 2px solid var(--ring); border-radius: 18px; background: none; }
+
 /* ---------- keys ---------- */
 
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 16px; }

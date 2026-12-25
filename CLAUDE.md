@@ -17,9 +17,10 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/inputs.ts` | what fills the placeholders: values asked for, paths of the editor |
 | `src/disk.ts` | what a script needs on disk, and whether it is there |
 | `src/tree.ts` | `ScriptTree`: the *Scripts* view |
+| `src/treeDrop.ts` | `TreeDrop`: what is dragged in the *Scripts* view, and the files dropped on it |
 | `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
-| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `project.ts` (whether a script is of the open project), `scope.ts` (what is shown of the library), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run), `pick.ts` (the order of the quick pick), `keybinding.ts` (the entry of `keybindings.json` for a script), `confirm.ts` (what is asked before a run) |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `project.ts` (whether a script is of the open project), `scope.ts` (what is shown of the library), `order.ts` (where an item goes when it is moved), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run), `pick.ts` (the order of the quick pick), `keybinding.ts` (the entry of `keybindings.json` for a script), `confirm.ts` (what is asked before a run) |
 | `media/app.ts` | the dashboard page: its state, the events, the messages |
 | `media/keys.ts`, `media/start.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, what is there without any keys, the run bar, the dialogs, what they share |
 | `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
@@ -38,9 +39,11 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 
 **Favorites** are a mark on a script, not a group: it is shown on top and in its group as well, so what is done to a group still takes in all of it. On the page one script can then have two keys, with the same digit; in the tree the two nodes have different ids.
 
+**The order** is the place in the arrays of the library, with no field of its own. What is moved goes before the id of another, or to the end (`null`); the ids come from what is in sight, so a move goes past what `Scope` hides. The page does not redraw the board while something is dragged: the browser would lose it.
+
 **The first scripts.** A board with nothing on it asks the host to `look`, once, and gets what the project has to run (`found`). That is the only search nobody asked for: not at activation, not in a folder that is not trusted, and it adds nothing by itself.
 
-**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `placeholders.ts`, `runLine.ts`, `scope.ts`, `types.ts`), and with the `.js` extension.
+**The dashboard** builds HTML from strings: everything that comes from the user goes through `esc()`. The CSP allows only `media/app.css`, the fonts next to it and the script with the nonce: no inline styles or handlers. The page is made of ES modules without a bundler: it can import from `src/core/` only what has no imports of its own at run time (`args.ts`, `order.ts`, `placeholders.ts`, `runLine.ts`, `scope.ts`, `types.ts`), and with the `.js` extension.
 
 **The look.** A script is a key, and its edge has the colour of the group; yellow is only for the one main action of a screen, and for the line under the chosen tab. Surfaces and text come from the theme of VS Code. The hues are in `media/app.css` and, for the view, in `media/tree/`: change both. In high contrast themes what is chosen has a line around it and text has a contrast of 7:1 (4.5:1 in the others): check a new colour in all four. Files on disk are never changed or deleted; removing a script only takes it out of the library, so it is not asked about: `undoRemoval` brings it back, on the page or from the notification.
 

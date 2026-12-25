@@ -78,6 +78,9 @@ export type ClientMessage =
   | { type: 'saveScript'; draft: ScriptDraft }
   | { type: 'saveGroup'; draft: GroupDraft }
   | { type: 'favorite'; id: string; on: boolean }
+  /** To a place in a group, or outside of them; `before` null is the end. */
+  | { type: 'moveScript'; id: string; groupId: string | null; before: string | null }
+  | { type: 'moveGroup'; id: string; before: string | null }
   | { type: 'removeScript'; id: string }
   | { type: 'removeGroup'; id: string }
   /** Brings back the script or the group with this id. */
@@ -161,6 +164,14 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     }
     case 'favorite':
       return id === null || typeof raw['on'] !== 'boolean' ? null : { type: 'favorite', id, on: raw['on'] };
+    case 'moveScript': {
+      const [groupId, before] = [optStr(raw, 'groupId'), optStr(raw, 'before')];
+      return id === null || groupId === undefined || before === undefined ? null : { type: 'moveScript', id, groupId, before };
+    }
+    case 'moveGroup': {
+      const before = optStr(raw, 'before');
+      return id === null || before === undefined ? null : { type: 'moveGroup', id, before };
+    }
     case 'runGroup':
     case 'stop':
     case 'stopGroup':

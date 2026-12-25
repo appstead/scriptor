@@ -5,6 +5,7 @@ import { Scope } from './src/scope';
 import { Actions } from './src/actions';
 import type { Removal } from './src/actions';
 import { ScriptTree } from './src/tree';
+import { TreeDrop } from './src/treeDrop';
 import { DashboardPanel } from './src/panel';
 import { isKnownFile, summaryOf } from './src/core/command';
 import { pickSections } from './src/core/pick';
@@ -39,7 +40,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const scope = new Scope(context.workspaceState);
   const actions = new Actions(store, runs, scope);
   const tree = new ScriptTree(store, runs, scope, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
-  const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, showCollapseAll: true });
+  const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, dragAndDropController: new TreeDrop(store, scope, actions), showCollapseAll: true });
   // Seen only where the view stands with others; alone in the sidebar it has no header, and the funnel says it.
   const nameScope = (): void => {
     view.description = scope.name === 'project' ? scope.project ?? '' : '';

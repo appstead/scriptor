@@ -11,12 +11,14 @@ test('parseClientMessage accepts the known messages', () => {
   assert.deepEqual(parseClientMessage({ type: 'runChoice', id: 'a1', name: 'env', value: 'dev' }), { type: 'runChoice', id: 'a1', name: 'env', value: 'dev' });
   assert.deepEqual(parseClientMessage({ type: 'copyKeybinding', id: 'a1' }), { type: 'copyKeybinding', id: 'a1' });
   assert.deepEqual(parseClientMessage({ type: 'favorite', id: 'a1', on: false }), { type: 'favorite', id: 'a1', on: false });
+  assert.deepEqual(parseClientMessage({ type: 'moveScript', id: 'a1', groupId: null, before: 'b2' }), { type: 'moveScript', id: 'a1', groupId: null, before: 'b2' });
+  assert.deepEqual(parseClientMessage({ type: 'moveGroup', id: 'g1', before: null }), { type: 'moveGroup', id: 'g1', before: null });
   assert.deepEqual(parseClientMessage({ type: 'forgetArgs', id: 'a1', args: '-x' }), { type: 'forgetArgs', id: 'a1', args: '-x' });
   assert.deepEqual(parseClientMessage({ type: 'pick', target: 'folder', from: '' }), { type: 'pick', target: 'folder', from: '' });
 });
 
 test('parseClientMessage rejects what is not a known message', () => {
-  for (const bad of [null, 'run', [], {}, { type: 'run' }, { type: 'run', id: 'a1' }, { type: 'run', id: 3, args: null }, { type: 'run', id: 'a1', args: 3 }, { type: 'runChoice', id: 'a1', name: 'env' }, { type: 'forgetArgs', id: 'a1' }, { type: 'favorite', id: 'a1' }, { type: 'pick', target: 'disk', from: '' }, { type: 'pick', target: 'file' }, { type: 'scope', scope: 'here' }, { type: 'nope' }]) {
+  for (const bad of [null, 'run', [], {}, { type: 'run' }, { type: 'run', id: 'a1' }, { type: 'run', id: 3, args: null }, { type: 'run', id: 'a1', args: 3 }, { type: 'runChoice', id: 'a1', name: 'env' }, { type: 'forgetArgs', id: 'a1' }, { type: 'favorite', id: 'a1' }, { type: 'moveScript', id: 'a1', before: null }, { type: 'moveScript', id: 'a1', groupId: 'g1' }, { type: 'moveGroup', id: 'g1', before: 3 }, { type: 'pick', target: 'disk', from: '' }, { type: 'pick', target: 'file' }, { type: 'scope', scope: 'here' }, { type: 'nope' }]) {
     assert.equal(parseClientMessage(bad), null);
   }
 });

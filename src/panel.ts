@@ -170,6 +170,10 @@ export class DashboardPanel {
         return this.actions.reveal(message.id as ScriptId);
       case 'favorite':
         return this.actions.setFavorite(message.id as ScriptId, message.on);
+      case 'moveScript':
+        return this.actions.moveScript(message.id as ScriptId, { groupId: message.groupId as GroupId | null, before: message.before as ScriptId | null });
+      case 'moveGroup':
+        return this.actions.moveGroup(message.id as GroupId, message.before as GroupId | null);
       case 'removeScript':
         return this.removed(message.id, await this.actions.removeScript(message.id as ScriptId));
       case 'removeGroup':

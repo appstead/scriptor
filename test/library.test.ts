@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, setFavorite, undoRemoval, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, setFavorite, undoRemoval, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', confirm: false, ...extra });
@@ -169,4 +169,34 @@ test('groupNamed takes the group that is there, else a new one', () => {
   const lib = saveGroup(parseLibrary({}), { id: null, name: 'app', hue: 'blue' }, () => 'g');
   assert.deepEqual(groupNamed(lib, 'app'), { id: 'g' });
   assert.deepEqual(groupNamed(lib, 'web'), { newName: 'web' });
+});
+
+const shelf = () =>
+  parseLibrary({
+    groups: [{ id: 'g', name: 'G' }, { id: 'h', name: 'H' }, { id: 'i', name: 'I' }],
+    scripts: [['a', 'g'], ['b', 'g'], ['x', 'h'], ['c', 'g'], ['z', '']].map(([id, groupId]) => ({ id, groupId, path: `/${id}.sh` })),
+  });
+const [G, H] = ['g' as GroupId, 'h' as GroupId];
+const sid = (id: string) => id as ScriptId;
+const inGroup = (lib: ReturnType<typeof shelf>, groupId: GroupId | null) => lib.scripts.filter((s) => s.groupId === groupId).map((s) => s.id).join('');
+
+test('moveScript puts a script first, last, and into another group', () => {
+  assert.equal(inGroup(moveScript(shelf(), sid('c'), { groupId: G, before: sid('a') }), G), 'cab');
+  assert.equal(inGroup(moveScript(shelf(), sid('a'), { groupId: G, before: null }), G), 'bca');
+  const moved = moveScript(shelf(), sid('a'), { groupId: H, before: sid('x') });
+  assert.deepEqual([inGroup(moved, G), inGroup(moved, H), moved.scripts.length], ['bc', 'ax', 5]);
+  assert.equal(inGroup(moveScript(shelf(), sid('b'), { groupId: null, before: null }), null), 'zb');
+});
+
+test('moveScript changes nothing for itself and for what is not there', () => {
+  const lib = shelf();
+  assert.equal(moveScript(lib, sid('a'), { groupId: G, before: sid('a') }), lib);
+  assert.equal(moveScript(lib, sid('no'), { groupId: G, before: null }), lib);
+  assert.equal(moveScript(lib, sid('a'), { groupId: 'no' as GroupId, before: null }), lib);
+  assert.equal(inGroup(moveScript(lib, sid('a'), { groupId: G, before: sid('no') }), G), 'bca');
+});
+
+test('moveGroup orders the groups', () => {
+  const order = (id: string, before: string | null) => moveGroup(shelf(), id as GroupId, before as GroupId | null).groups.map((g) => g.id).join('');
+  assert.deepEqual([order('i', 'g'), order('g', null), order('g', 'i'), order('g', 'g'), order('no', 'g')], ['igh', 'hig', 'hgi', 'ghi', 'ghi']);
 });

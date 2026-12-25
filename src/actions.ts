@@ -7,8 +7,8 @@ import { restartQuestion, runQuestion } from './core/confirm';
 import type { Question } from './core/confirm';
 import { offersFrom } from './core/discover';
 import { keybindingOf } from './core/keybinding';
-import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
-import type { Imports } from './core/library';
+import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
+import type { Imports, ScriptPlace } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
 import type { Group, GroupId, Library, Offer, Script, ScriptDraft, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
@@ -117,8 +117,8 @@ export class Actions {
     if (known.some((s) => started.includes(s.id))) await this.store.update((lib) => markRun(lib, started, Date.now()));
   }
 
-  addFiles(files: readonly string[]): Promise<void> {
-    return this.add({ drafts: files.map((file) => draftOf({ path: file })), group: null });
+  addFiles(files: readonly string[], groupId: GroupId | null = null): Promise<void> {
+    return this.add({ drafts: files.map((file) => draftOf({ path: file })), group: groupId === null ? null : { id: groupId } });
   }
 
   /** Offers what the open project has to run; without a project, asks for a folder first. */
@@ -283,6 +283,14 @@ export class Actions {
 
   async setFavorite(id: ScriptId, favorite: boolean): Promise<void> {
     await this.store.update((lib) => setFavorite(lib, id, favorite));
+  }
+
+  async moveScript(id: ScriptId, place: ScriptPlace): Promise<void> {
+    await this.store.update((lib) => moveScript(lib, id, place));
+  }
+
+  async moveGroup(id: GroupId, before: GroupId | null): Promise<void> {
+    await this.store.update((lib) => moveGroup(lib, id, before));
   }
 
   /** The file itself is never touched. */

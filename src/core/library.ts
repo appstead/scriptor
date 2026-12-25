@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { randomUUID } from 'crypto';
+import { insertBefore } from './order';
 import { HUES } from './types';
 import type { Group, GroupDraft, GroupId, Hue, Library, Script, ScriptDraft, ScriptId, ScriptType } from './types';
 
@@ -151,6 +152,24 @@ export const setFavorite = (lib: Library, id: ScriptId, favorite: boolean): Libr
   ...lib,
   scripts: lib.scripts.map((s) => (s.id === id ? { ...s, favorite } : s)),
 });
+
+export interface ScriptPlace {
+  groupId: GroupId | null;
+  /** The script it goes before; null for the end of the group. */
+  before: ScriptId | null;
+}
+
+/** The order is the one of the library: a script that goes to the end of its group goes to the end of them all. */
+export function moveScript(lib: Library, id: ScriptId, { groupId, before }: ScriptPlace): Library {
+  const script = lib.scripts.find((s) => s.id === id);
+  if (!script || before === id || (groupId !== null && !lib.groups.some((g) => g.id === groupId))) return lib;
+  return { ...lib, scripts: insertBefore(lib.scripts, { ...script, groupId }, before) };
+}
+
+export function moveGroup(lib: Library, id: GroupId, before: GroupId | null): Library {
+  const group = lib.groups.find((g) => g.id === id);
+  return !group || before === id ? lib : { ...lib, groups: insertBefore(lib.groups, group, before) };
+}
 
 export const removeScript = (lib: Library, id: ScriptId): Library => ({ ...lib, scripts: lib.scripts.filter((s) => s.id !== id) });
 

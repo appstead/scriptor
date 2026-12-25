@@ -47,7 +47,7 @@ export class DashboardPanel {
   static show({ request, ...options }: DashboardOptions & { request?: HostMessage | undefined }): void {
     const open = DashboardPanel.current ?? (DashboardPanel.current = new DashboardPanel(options));
     open.panel.reveal(undefined, false);
-    if (request) open.post(request);
+    if (request) void open.ask(request);
   }
 
   private constructor({ context, store, runs, scope, actions }: DashboardOptions) {
@@ -80,6 +80,12 @@ export class DashboardPanel {
   private post(message: HostMessage): void {
     if (this.ready) void this.panel.webview.postMessage(message);
     else this.queued.push(message);
+  }
+
+  /** Asks the page for something about the library, once the page has it as it is now. */
+  private async ask(request: HostMessage): Promise<void> {
+    await this.sendState();
+    this.post(request);
   }
 
   private toast(kind: 'ok' | 'error', text: string): void {
@@ -170,6 +176,10 @@ export class DashboardPanel {
         return this.actions.reveal(message.id as ScriptId);
       case 'favorite':
         return this.actions.setFavorite(message.id as ScriptId, message.on);
+      case 'duplicate': {
+        const id = await this.actions.duplicate(message.id as ScriptId);
+        return id && this.ask({ type: 'editScript', id });
+      }
       case 'moveScript':
         return this.actions.moveScript(message.id as ScriptId, { groupId: message.groupId as GroupId | null, before: message.before as ScriptId | null });
       case 'moveGroup':

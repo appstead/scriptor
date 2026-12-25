@@ -502,6 +502,7 @@ const actions: Record<string, (target: HTMLElement) => void> = {
     const script = scriptOf(t.dataset['id']);
     if (script) post({ type: 'favorite', id: script.id, on: !script.favorite });
   },
+  duplicate: (t) => post({ type: 'duplicate', id: t.dataset['id'] ?? '' }),
   'remove-script': (t) => post({ type: 'removeScript', id: t.dataset['id'] ?? '' }),
   'remove-group': (t) => post({ type: 'removeGroup', id: t.dataset['id'] ?? '' }),
   undo: (t) => {

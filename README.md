@@ -39,8 +39,8 @@ It needs VS Code 1.93 or newer.
   ![The arguments of a script in the run bar: the default ones, the last used ones, or none](docs/images/arguments.png)
 - **Your order**: drag a script to another place or into another group, and a group by its name, on the dashboard or in the sidebar. Without a mouse: *Move up* and *Move down* under **…**, the arrows next to the name of a group, or `Alt+↑` and `Alt+↓` on the key that has the focus. The favorites follow the order of the groups.
 - **Files from the Explorer** can be dragged into the *Scripts* view, onto the group they should go to.
-- **Everything else about a script** is under **…** on its key, or a right-click: edit, open the file, show it in its folder, copy its keybinding, remove.
-- **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, open the file, reveal, remove.
+- **Everything else about a script** is under **…** on its key, or a right-click: edit, duplicate, open the file, show it in its folder, copy its keybinding, remove. *Duplicate* puts a copy right after the script and opens it to be changed.
+- **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, duplicate, open the file, reveal, remove.
 - **Keys of your own**: Scriptor takes none by itself. *Copy Keybinding* of a script copies an entry for `keybindings.json` that runs it: paste it there and fill in `key`, e.g. `ctrl+alt+d`. For the commands, such as *Run Last Script* or *Run Script…*, use *Preferences: Open Keyboard Shortcuts*.
 - **Run Last Script** in the Command Palette runs the last one again, with the same arguments and the same answers to what it asked. It is about this window, and forgets when the window closes; then it offers the list below.
 - **Run Script…** in the Command Palette runs any script from a quick pick: the favorites first, then the last five you ran, then the others.

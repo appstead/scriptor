@@ -223,6 +223,11 @@
         "icon": "$(edit)"
       },
       {
+        "command": "scriptor.duplicateScript",
+        "title": "Duplicate Script",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.openFile",
         "title": "Open Script File",
         "category": "Scriptor",
@@ -399,19 +404,24 @@
           "group": "2_edit@1"
         },
         {
+          "command": "scriptor.duplicateScript",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
+          "group": "2_edit@2"
+        },
+        {
           "command": "scriptor.openFile",
           "when": "view == scriptor.scripts && viewItem =~ /^script/",
-          "group": "2_edit@2"
+          "group": "2_edit@3"
         },
         {
           "command": "scriptor.reveal",
           "when": "view == scriptor.scripts && viewItem =~ /^(script|command)/",
-          "group": "2_edit@3"
+          "group": "2_edit@4"
         },
         {
           "command": "scriptor.copyKeybinding",
           "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
-          "group": "2_edit@4"
+          "group": "2_edit@5"
         },
         {
           "command": "scriptor.editGroup",
@@ -448,6 +458,10 @@
         },
         {
           "command": "scriptor.editScript",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.duplicateScript",
           "when": "false"
         },
         {

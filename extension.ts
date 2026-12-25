@@ -156,6 +156,11 @@ export function activate(context: vscode.ExtensionContext): void {
       const id = scriptIdOf(arg);
       if (id) dashboard({ type: 'editScript', id });
     }),
+    on('scriptor.duplicateScript', async (arg) => {
+      const id = scriptIdOf(arg);
+      const copy = id && (await actions.duplicate(id));
+      if (copy) dashboard({ type: 'editScript', id: copy });
+    }),
     on('scriptor.editGroup', (arg) => {
       const id = groupIdOf(arg);
       if (id) dashboard({ type: 'editGroup', id });

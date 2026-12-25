@@ -18,6 +18,7 @@ const ICONS = {
   starred: '<path d="m12 4 2.5 5 5.5.8-4 3.9.95 5.5L12 16.6l-4.95 2.6.95-5.5-4-3.9 5.5-.8Z" fill="currentColor"/>',
   keyboard: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8.5 14.2h7"/>',
   shield: '<path d="M12 3.8 5.2 6.3v5c0 4.2 2.8 7.3 6.8 8.9 4-1.6 6.8-4.7 6.8-8.9v-5Z"/><path d="M12 9v3.4M12 15.4h.01"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5A1.5 1.5 0 0 0 14 4H6a2 2 0 0 0-2 2v8a1.5 1.5 0 0 0 1.5 1.5"/>',
   up: '<path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5"/>',
   down: '<path d="M12 5v13.5M6.5 13l5.5 5.5 5.5-5.5"/>',
   chevron: '<path d="m7 10 5 5 5-5"/>',

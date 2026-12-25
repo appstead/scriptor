@@ -171,6 +171,12 @@ export function moveGroup(lib: Library, id: GroupId, before: GroupId | null): Li
   return !group || before === id ? lib : { ...lib, groups: insertBefore(lib.groups, group, before) };
 }
 
+/** A copy right after the script, with a history of its own. */
+export function duplicateScript(lib: Library, id: ScriptId, makeId: MakeId = uuid): Library {
+  const copyOf = (s: Script): Script => ({ ...s, id: makeId() as ScriptId, name: `${s.name} copy`, favorite: false, recentArgs: [], lastRunAt: 0 });
+  return { ...lib, scripts: lib.scripts.flatMap((s) => (s.id === id ? [s, copyOf(s)] : [s])) };
+}
+
 export const removeScript = (lib: Library, id: ScriptId): Library => ({ ...lib, scripts: lib.scripts.filter((s) => s.id !== id) });
 
 export function saveGroup(lib: Library, draft: GroupDraft, makeId: MakeId = uuid): Library {

@@ -7,7 +7,7 @@ import { restartQuestion, runQuestion } from './core/confirm';
 import type { Question } from './core/confirm';
 import { offersFrom } from './core/discover';
 import { keybindingOf } from './core/keybinding';
-import { addScripts, draftOf, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
+import { addScripts, draftOf, duplicateScript, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
 import type { Imports, ScriptPlace } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
 import type { Group, GroupId, Library, Offer, Script, ScriptDraft, ScriptId } from './core/types';
@@ -283,6 +283,14 @@ export class Actions {
 
   async setFavorite(id: ScriptId, favorite: boolean): Promise<void> {
     await this.store.update((lib) => setFavorite(lib, id, favorite));
+  }
+
+  /** Returns the id of the copy; undefined when the script is gone. */
+  async duplicate(id: ScriptId): Promise<ScriptId | undefined> {
+    if (!this.script(id)) return undefined;
+    await this.store.update((lib) => duplicateScript(lib, id));
+    const { scripts } = this.store.get();
+    return scripts[scripts.findIndex((s) => s.id === id) + 1]?.id;
   }
 
   async moveScript(id: ScriptId, place: ScriptPlace): Promise<void> {

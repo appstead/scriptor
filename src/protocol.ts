@@ -78,6 +78,8 @@ export type ClientMessage =
   | { type: 'saveScript'; draft: ScriptDraft }
   | { type: 'saveGroup'; draft: GroupDraft }
   | { type: 'favorite'; id: string; on: boolean }
+  /** `editScript` is the answer, with the id of the copy. */
+  | { type: 'duplicate'; id: string }
   /** To a place in a group, or outside of them; `before` null is the end. */
   | { type: 'moveScript'; id: string; groupId: string | null; before: string | null }
   | { type: 'moveGroup'; id: string; before: string | null }
@@ -180,6 +182,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'removeScript':
     case 'removeGroup':
     case 'undo':
+    case 'duplicate':
     case 'openFile':
     case 'copyKeybinding':
     case 'reveal':

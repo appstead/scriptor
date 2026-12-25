@@ -197,6 +197,7 @@ export function menuHtml(s: ScriptView, { run, siblings }: { run: RunView | unde
     s.favorite ? item('favorite', 'starred', 'Remove from favorites') : item('favorite', 'star', 'Add to favorites'),
     ...stepsOf(siblings, s.id).map((step) => item(`move-${step}`, step, `Move ${step}`, s.favorite ? 'In its group' : '')),
     item('edit-script', 'pencil', 'Edit'),
+    item('duplicate', 'copy', 'Duplicate'),
     !s.missing && s.type === 'file' ? item('open-file', 'file', 'Open file') : '',
     s.missing ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),
     item('copy-keybinding', 'keyboard', 'Copy keybinding', 'To run it with a key of your own'),

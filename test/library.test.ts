@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addScripts, draftOf, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, setFavorite, undoRemoval, validateGroup, validateScript } from '../src/core/library';
+import { addScripts, draftOf, duplicateScript, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, parseLibrary, rememberArgs, removeGroup, removeScript, saveGroup, saveScript, setFavorite, undoRemoval, validateGroup, validateScript } from '../src/core/library';
 import type { GroupId, ScriptDraft, ScriptId } from '../src/core/types';
 
 const draft = (extra: Partial<ScriptDraft> = {}): ScriptDraft => ({ id: null, type: 'file', name: '', path: '/x/deploy.sh', command: '', description: '', groupId: null, interpreter: '', args: '', cwd: '', confirm: false, ...extra });
@@ -199,4 +199,14 @@ test('moveScript changes nothing for itself and for what is not there', () => {
 test('moveGroup orders the groups', () => {
   const order = (id: string, before: string | null) => moveGroup(shelf(), id as GroupId, before as GroupId | null).groups.map((g) => g.id).join('');
   assert.deepEqual([order('i', 'g'), order('g', null), order('g', 'i'), order('g', 'g'), order('no', 'g')], ['igh', 'hig', 'hgi', 'ghi', 'ghi']);
+});
+
+test('duplicateScript puts a copy without a history right after the script', () => {
+  const lib = rememberArgs(markRun(setFavorite(shelf(), sid('a'), true), [sid('a')], 5), sid('a'), '-x');
+  const { scripts } = duplicateScript(lib, sid('a'), () => 'new');
+  assert.equal(scripts.map((s) => s.id).join(' '), 'a new b x c z');
+  const copy = scripts[1];
+  assert.deepEqual([copy?.name, copy?.path, copy?.groupId, copy?.favorite, copy?.recentArgs, copy?.lastRunAt], ['a.sh copy', '/a.sh', 'g', false, [], 0]);
+  assert.deepEqual(scripts[0], lib.scripts[0]);
+  assert.deepEqual(duplicateScript(lib, sid('no')), lib);
 });

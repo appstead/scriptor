@@ -1,3 +1,9 @@
+## [0.7.0](https://github.com/appstead/scriptor/compare/scriptor-v0.6.0...scriptor-v0.7.0) (2026-12-26)
+
+### Features
+
+* **run:** run a group one script after another ([1fe1db1](https://github.com/appstead/scriptor/commit/1fe1db11d1964d15ca0fd12c980a14712ca7f832))
+
 ## [0.6.0](https://github.com/appstead/scriptor/compare/scriptor-v0.5.0...scriptor-v0.6.0) (2026-12-26)
 
 ### Features

@@ -1,3 +1,10 @@
+## [0.6.0](https://github.com/appstead/scriptor/compare/scriptor-v0.5.0...scriptor-v0.6.0) (2026-12-26)
+
+### Features
+
+* **library:** duplicate a script ([22863a3](https://github.com/appstead/scriptor/commit/22863a3909af269107876a4f802c78d6cdb19d2f))
+* **library:** reorder scripts and groups ([774818a](https://github.com/appstead/scriptor/commit/774818a3e336d4bbf87313a6e1087b3ff02b7a8e))
+
 ## [0.5.0](https://github.com/appstead/scriptor/compare/scriptor-v0.4.0...scriptor-v0.5.0) (2026-12-24)
 
 ### Features

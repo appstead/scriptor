@@ -1,12 +1,13 @@
 import { HUES } from './core/types';
 import type { RunState } from './core/runs';
 import type { ScopeName } from './core/scope';
-import type { GroupDraft, Hue, Offer, ScriptDraft, ScriptType } from './core/types';
+import type { GroupDraft, GroupOrder, Hue, Offer, ScriptDraft, ScriptType } from './core/types';
 
 export interface GroupView {
   id: string;
   name: string;
   hue: Hue;
+  order: GroupOrder;
 }
 
 export interface ScriptView {
@@ -94,8 +95,11 @@ export type ClientMessage =
 export type HostMessage =
   /** `project` is the name of the open project; null when there is none, and then `scope` is `all`. */
   | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName }
-  /** Apart from `state`: a run changes often, and the library does not have to be read and checked for it. */
-  | { type: 'runs'; runs: RunView[] }
+  /**
+   * Apart from `state`: a run changes often, and the library does not have to be read and checked for it. `waiting` are the
+   * scripts whose turn is yet to come.
+   */
+  | { type: 'runs'; runs: RunView[]; waiting: string[] }
   /** `offers` is null when the project is not trusted: then nobody looked. */
   | { type: 'found'; offers: OfferView[] | null }
   | { type: 'picked'; target: 'file' | 'folder'; path: string }
@@ -136,7 +140,8 @@ function groupDraft(raw: unknown): GroupDraft | null {
   const id = optStr(raw, 'id');
   const name = str(raw, 'name');
   const hue = HUES.find((h) => h === raw['hue']);
-  return id === undefined || name === null || !hue ? null : { id, name, hue };
+  const order = raw['order'] === 'parallel' || raw['order'] === 'sequence' ? raw['order'] : null;
+  return id === undefined || name === null || !hue || !order ? null : { id, name, hue, order };
 }
 
 /** What the webview posted, narrowed once at the edge; null for anything that is not a known message. */

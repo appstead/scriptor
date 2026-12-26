@@ -44,8 +44,9 @@ test('parseClientMessage takes the usable ones of what was found', () => {
 });
 
 test('parseClientMessage only takes a known hue for a group', () => {
-  assert.deepEqual(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } }), { type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } });
-  assert.equal(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'red' } }), null);
+  assert.deepEqual(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green', order: 'sequence' } }), { type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green', order: 'sequence' } });
+  assert.equal(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'red', order: 'parallel' } }), null);
+  assert.equal(parseClientMessage({ type: 'saveGroup', draft: { id: null, name: 'Dev', hue: 'green' } }), null);
 });
 
 test('parseClientMessage takes what is done to a run', () => {

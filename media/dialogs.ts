@@ -1,7 +1,7 @@
 // The dialogs: a script and a group.
 import { looksLikeFile } from '../src/core/runLine.js';
 import { HUES } from '../src/core/types.js';
-import type { Hue, ScriptType } from '../src/core/types.js';
+import type { GroupOrder, Hue, ScriptType } from '../src/core/types.js';
 import type { GroupView, KindView, ScriptView } from '../src/protocol.js';
 import { basename, button, esc, icon } from './html.js';
 import { commandOf, faceHtml, hueClass } from './keys.js';
@@ -92,6 +92,9 @@ const footHtml = (save: string, left = ''): string =>
 
 const closeButton = `<button class="icon-btn close" data-action="close" aria-label="Close" title="Close">${icon('cross')}</button>`;
 
+const checkHtml = (opts: { id: string; checked: boolean; label: string; note: string }): string =>
+  `<label class="check"><input id="${opts.id}" type="checkbox"${opts.checked ? ' checked' : ''}><span class="tick">${icon('check')}</span><span>${opts.label}<small>${opts.note}</small></span></label>`;
+
 export function scriptDialogHtml(form: ScriptForm, groups: readonly GroupView[], editing: boolean): string {
   const browse = (action: string): string => button({ action, label: 'Browse', icon: 'folder' });
   const more = !!(form.interpreter || form.description || (form.type === 'file' && form.cwd));
@@ -107,7 +110,7 @@ export function scriptDialogHtml(form: ScriptForm, groups: readonly GroupView[],
   </div>
   <fieldset class="field"><legend>Group</legend><div class="chips">${[{ id: '', name: 'No group', hue: null }, ...groups].map((g) => chip(g, g.id === (form.groupId ?? ''))).join('')}
     <button class="chip" data-action="new-group-here">${icon('plus')}New group</button></div></fieldset>
-  <label class="check"><input id="f-confirm" type="checkbox"${form.confirm ? ' checked' : ''}><span class="tick">${icon('check')}</span><span>Ask before running<small>Shows the whole line first. For what deletes data or goes to production.</small></span></label>
+  ${checkHtml({ id: 'f-confirm', checked: form.confirm, label: 'Ask before running', note: 'Shows the whole line first. For what deletes data or goes to production.' })}
   <details${more ? ' open' : ''}>
     <summary>${icon('chevron')}<span id="more-label"></span></summary>
     <div id="interpreter">${field({ id: 'f-interpreter', label: 'Interpreter', value: form.interpreter, note: 'optional', mono: true, placeholder: 'By the file extension' })}</div>
@@ -118,7 +121,7 @@ export function scriptDialogHtml(form: ScriptForm, groups: readonly GroupView[],
 ${footHtml(editing ? 'Save' : 'Add script')}`;
 }
 
-export function groupDialogHtml(group: { name: string; hue: Hue; id: string | null }): string {
+export function groupDialogHtml(group: { name: string; hue: Hue; order: GroupOrder; id: string | null }): string {
   const colours = HUES.map((h) => `<label class="colour ${hueClass(h)}" title="${h}"><input type="radio" name="hue" value="${h}" aria-label="${h}"${h === group.hue ? ' checked' : ''}><span>${icon('check')}</span></label>`).join('');
   const ghost = '<div class="key"><div class="cap"><span></span><span></span></div></div>';
   return `<h2 id="modal-title" class="sr">${group.id ? 'Edit group' : 'New group'}</h2>
@@ -126,6 +129,7 @@ export function groupDialogHtml(group: { name: string; hue: Hue; id: string | nu
 <div class="modal-body">
   ${field({ id: 'f-name', label: 'Name', value: group.name, placeholder: 'Deploy, Backups, Dev…' })}
   <fieldset class="field"><legend>Color</legend><div class="colours">${colours}</div><p class="hint">Every script in the group gets this edge.</p></fieldset>
+  ${checkHtml({ id: 'f-sequence', checked: group.order === 'sequence', label: 'Run one after another', note: 'Each script starts when the one before has ended well. For steps such as install, build, deploy.' })}
 </div>
 ${footHtml(group.id ? 'Save' : 'Create group', group.id ? `<button class="quiet danger" data-action="remove-group" data-id="${esc(group.id)}">Remove group</button>` : '')}`;
 }

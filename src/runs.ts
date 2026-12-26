@@ -46,6 +46,15 @@ interface Run extends Omit<StartOptions, 'keepFocus' | 'reuse'> {
   returning: vscode.TerminalShellExecution | null;
 }
 
+/** Where a queue ended before all of it had run. */
+export interface Stopped {
+  id: ScriptId;
+  name: string;
+  state: RunState;
+  /** The names of those that did not get their turn. */
+  left: readonly string[];
+}
+
 /** What is shown about the last run of a script. */
 export interface ShownRun {
   id: ScriptId;
@@ -62,6 +71,8 @@ export interface ShownRun {
 export class Runs implements vscode.Disposable {
   /** Oldest first. */
   private runs: Run[] = [];
+  /** The scripts whose turn is yet to come. */
+  private waiting: readonly ScriptId[] = [];
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
   private readonly subscriptions: vscode.Disposable;
@@ -111,6 +122,14 @@ export class Runs implements vscode.Disposable {
     return [...new Set(this.runs.map((run) => run.id))].flatMap((id) => this.shown(id) ?? []);
   }
 
+  allWaiting(): ScriptId[] {
+    return [...this.waiting];
+  }
+
+  isWaiting(id: ScriptId): boolean {
+    return this.waiting.includes(id);
+  }
+
   /** The line of the run that is shown, and the folder it was started in. */
   typed(id: ScriptId): { line: string; folder: string } | undefined {
     const run = this.of(id);
@@ -140,6 +159,29 @@ export class Runs implements vscode.Disposable {
     void this.type(run, keepFocus);
   }
 
+  /**
+   * Starts these one after another, each when the one before has ended well; `begins` is told before each, and says whether
+   * it still is to run. Returns where it ended early, and what did not get its turn.
+   */
+  async startInTurn(all: readonly StartOptions[], begins: (id: ScriptId) => boolean): Promise<Stopped | undefined> {
+    const mine = new Set(all.map(({ id }) => id));
+    this.waiting = [...this.waiting, ...mine];
+    try {
+      for (const [i, options] of all.entries()) {
+        this.waiting = this.waiting.filter((id) => id !== options.id);
+        if (!begins(options.id)) continue;
+        // One that was started by hand in the meantime is not started twice: its end is the one to wait for.
+        if (!this.isLive(options.id)) this.start(options);
+        const state = await this.endOf(options.id);
+        if (state.kind !== 'ended' || state.outcome !== 'ok') return { id: options.id, name: options.name, state, left: all.slice(i + 1).map(({ name }) => name) };
+      }
+      return undefined;
+    } finally {
+      this.waiting = this.waiting.filter((id) => !mine.has(id));
+      this.changed.fire();
+    }
+  }
+
   showTerminal(id: ScriptId): void {
     this.of(id)?.terminal?.show();
   }
@@ -159,6 +201,15 @@ export class Runs implements vscode.Disposable {
     run.state = { kind: 'starting' };
     await this.type(run, true);
     return true;
+  }
+
+  /** The state the run of the script ends in; `silent` when nobody will tell how it ends. */
+  private async endOf(id: ScriptId): Promise<RunState> {
+    const run = this.of(id);
+    // As it was then: a restart begins a new state right after the end.
+    let end: RunState = { kind: 'silent' };
+    if (run) await this.until(run, (state) => (end = state).kind === 'ended' || state.kind === 'silent');
+    return end;
   }
 
   private of(id: ScriptId): Run | undefined {

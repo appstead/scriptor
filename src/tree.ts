@@ -82,7 +82,7 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
     if (node.kind === 'group') {
       const item = new vscode.TreeItem(node.group.name, vscode.TreeItemCollapsibleState.Expanded);
       item.id = `g:${node.group.id}`;
-      item.description = String(node.scripts.length);
+      item.description = `${node.scripts.length}${node.group.order === 'sequence' ? ', one after another' : ''}`;
       item.iconPath = this.icon('group', node.group.hue);
       const live = node.scripts.some((s) => this.runs.isLive(s.id));
       item.contextValue = live ? 'group.running' : 'group';
@@ -94,7 +94,7 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
     const live = isLive(run?.state);
     const item = new vscode.TreeItem(script.name, vscode.TreeItemCollapsibleState.None);
     item.id = `${node.onTop ? 'f' : 's'}:${script.id}`;
-    item.description = statusOf(run) ?? (missing ? 'Not found' : scriptKind(script).label);
+    item.description = (live ? null : this.runs.isWaiting(script.id) ? 'Waiting' : null) ?? statusOf(run) ?? (missing ? 'Not found' : scriptKind(script).label);
     const where = script.type === 'file' ? `\`${summaryOf(script)}\`` : `\`${summaryOf(script)}\` in \`${script.cwd}\``;
     item.tooltip = new vscode.MarkdownString([`**${script.name}**`, script.description, where, script.confirm && 'Asks before it runs', missing && `Not on disk: \`${missing}\``].filter(Boolean).join('\n\n'));
     const hue = this.store.get().groups.find((g) => g.id === script.groupId)?.hue ?? 'none';

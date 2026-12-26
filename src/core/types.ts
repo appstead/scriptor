@@ -34,10 +34,14 @@ export interface Script {
   lastRunAt: number;
 }
 
+/** How the scripts of a group run together: all at once, or each after the one before has ended well. */
+export type GroupOrder = 'parallel' | 'sequence';
+
 export interface Group {
   id: GroupId;
   name: string;
   hue: Hue;
+  order: GroupOrder;
 }
 
 export interface Library {
@@ -71,4 +75,5 @@ export interface GroupDraft {
   id: string | null;
   name: string;
   hue: Hue;
+  order: GroupOrder;
 }

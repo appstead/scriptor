@@ -30,6 +30,7 @@ let kinds: Record<string, KindView> = {};
 let project: string | null = null;
 let scope: ScopeName = 'all';
 let runs: ReadonlyMap<string, RunView> = new Map();
+let waiting: ReadonlySet<string> = new Set();
 let loaded = false;
 const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
 
@@ -115,7 +116,7 @@ function renderBoard(): void {
   el('top').classList.toggle('hidden', empty);
   el('bar').classList.toggle('hidden', empty);
   el('scope').innerHTML = empty ? '' : scopeHtml(project, scope);
-  const board = { ...shown(), runs, collapsed };
+  const board = { ...shown(), runs, waiting, collapsed };
   const digits = digitsOf(board).size;
   el('digits').textContent = digits ? `Press ${digits > 1 ? `1–${digits}` : '1'} to run` : '';
   const bare = !board.groups.length && !board.scripts.length;
@@ -324,7 +325,7 @@ function openModal(next: Modal): void {
   closeMenu();
   if (!modal) opener = focused();
   modal = next;
-  const group = next.kind === 'group' ? groups.find((g) => g.id === next.id) ?? { id: null, name: '', hue: HUES[groups.length % HUES.length] ?? 'violet' } : null;
+  const group = next.kind === 'group' ? groups.find((g) => g.id === next.id) ?? { id: null, name: '', hue: HUES[groups.length % HUES.length] ?? 'violet', order: 'parallel' as const } : null;
   const html = next.kind === 'script' ? scriptDialogHtml(next.form, groups, next.id !== null) : group ? groupDialogHtml(group) : '';
   el('modal-root').innerHTML = `<div class="overlay" data-action="backdrop"><div class="modal ${next.kind}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${html}</div></div>`;
   if (next.kind === 'script') syncScript(next);
@@ -389,13 +390,20 @@ function trapTab(e: KeyboardEvent): void {
   next.focus();
 }
 
+/** The group dialog as it is filled in. */
+const groupForm = (): Omit<GroupView, 'id'> => ({
+  name: value('f-name').trim(),
+  hue: HUES.find((h) => h === checked('hue')) ?? 'violet',
+  order: el<HTMLInputElement>('f-sequence').checked ? 'sequence' : 'parallel',
+});
+
 function save(): void {
   if (modal?.kind === 'script') {
     const { target, type, name, description, groupId, interpreter, args, cwd, confirm } = modal.form;
     const what = type === 'file' ? { path: target, command: '' } : { path: '', command: target };
     post({ type: 'saveScript', draft: { id: modal.id, type, ...what, name, description, groupId, interpreter, args, cwd, confirm } });
   } else if (modal) {
-    post({ type: 'saveGroup', draft: { id: modal.id, name: value('f-name'), hue: HUES.find((h) => h === checked('hue')) ?? 'violet' } });
+    post({ type: 'saveGroup', draft: { id: modal.id, ...groupForm() } });
   }
 }
 
@@ -418,7 +426,7 @@ function picked(target: 'file' | 'folder', path: string): void {
 /** The new group is shown at once: the state that has it comes a moment later. */
 function groupSaved(id: string, group: Modal & { kind: 'group' }): void {
   if (!group.back) return closeModal();
-  if (!groups.some((g) => g.id === id)) groups = [...groups, { id, name: value('f-name').trim(), hue: HUES.find((h) => h === checked('hue')) ?? 'violet' }];
+  if (!groups.some((g) => g.id === id)) groups = [...groups, { id, ...groupForm() }];
   group.back.form = { ...group.back.form, groupId: id };
   closeModal();
 }
@@ -600,6 +608,7 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       return;
     case 'runs':
       runs = new Map(m.runs.map((run) => [run.id, run]));
+      waiting = new Set(m.waiting);
       keepFocus(renderBoard);
       return;
     case 'found':

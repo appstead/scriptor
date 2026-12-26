@@ -10,12 +10,13 @@ import { keybindingOf } from './core/keybinding';
 import { addScripts, draftOf, duplicateScript, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
 import type { Imports, ScriptPlace } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
+import { haltAt } from './core/turns';
 import type { Group, GroupId, Library, Offer, Script, ScriptDraft, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
 import { projectSources } from './discover';
 import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
-import type { Runs } from './runs';
+import type { Runs, StartOptions } from './runs';
 import type { Scope } from './scope';
 import type { Store } from './store';
 
@@ -25,6 +26,12 @@ interface Run {
   args: string;
   /** Values already chosen for what the line asks for: those are not asked again. */
   answers?: ReadonlyMap<string, string>;
+}
+
+/** A run that has all it needs. */
+interface Ready {
+  run: Run;
+  options: Omit<StartOptions, 'keepFocus'>;
 }
 
 /** What was removed, for people to read, and the way back: nothing is asked before a removal. */
@@ -180,16 +187,47 @@ export class Actions {
   }
 
   /**
-   * Types each script into a terminal of its own, the same as running it by hand, and returns the ones started. Everything is
-   * asked for before the first terminal opens, so a cancelled question starts none. The last question is whether to run
-   * at all, for the scripts that want it: by then their lines are complete.
+   * Types each script into a terminal of its own, the same as running it by hand, and returns the ones started. One that
+   * cannot run is skipped.
    */
   private async start(runs: readonly Run[]): Promise<ScriptId[]> {
+    const ready = await this.prepare(runs, 'skip');
+    for (const [i, { run, options }] of ready.entries()) {
+      this.runs.start({ ...options, keepFocus: i < ready.length - 1 });
+      this.last = run;
+    }
+    return ready.map(({ run }) => run.script.id);
+  }
+
+  /** Runs them one after another. All that has to be asked is asked before the first one. */
+  private async startInTurn(runs: readonly Run[]): Promise<void> {
+    const ready = await this.prepare(runs, 'stop');
+    // The user may be typing by the time the second one starts.
+    const options = ready.map((one, i) => ({ ...one.options, keepFocus: i > 0 }));
+    const stopped = await this.runs.startInTurn(options, (id) => {
+      const run = ready.find((one) => one.run.script.id === id)?.run;
+      if (!run || !this.script(id)) return false;
+      this.last = run;
+      void this.store.update((lib) => markRun(lib, [id], Date.now()));
+      return true;
+    });
+    const halt = stopped && haltAt(stopped);
+    if (!halt) return;
+    const show = halt.kind === 'error' ? vscode.window.showErrorMessage : vscode.window.showInformationMessage;
+    if (await show(halt.text, 'Show Terminal')) this.runs.showTerminal(stopped.id);
+  }
+
+  /**
+   * Checks the runs, and asks for what they need: the values, and whether to run at all. Every run goes through here.
+   * Returns nothing when the user cancelled. One that cannot run is skipped, or stops them all.
+   */
+  private async prepare(runs: readonly Run[], broken: 'skip' | 'stop'): Promise<Ready[]> {
     const ready: { run: Run; line: string; filled: string }[] = [];
     for (const run of runs) {
       const problem = await this.problemOf(run);
       if (problem) {
         vscode.window.showErrorMessage(`Scriptor: "${run.script.name}" cannot run, ${problem}`);
+        if (broken === 'stop') return [];
         continue;
       }
       const typed = await this.lineOf(run);
@@ -199,13 +237,11 @@ export class Actions {
     const question = runQuestion(ready.map(({ run: { script }, line }) => ({ name: script.name, line, folder: workDirOf(script), confirm: script.confirm })));
     if (question && !(await agrees(question))) return [];
     const reuse = vscode.workspace.getConfiguration('scriptor').get<unknown>('terminal') === 'reuse';
-    for (const [i, { run, line, filled }] of ready.entries()) {
+    return ready.map(({ run, line, filled }) => {
       const { script } = run;
       const cwd = workDirOf(script);
-      this.runs.start({ id: script.id, name: script.name, cwd, cdLine: cdLine(cwd, shellKind(vscode.env.shell)), line, args: filled, keepFocus: i < ready.length - 1, reuse });
-      this.last = run;
-    }
-    return ready.map(({ run }) => run.script.id);
+      return { run, options: { id: script.id, name: script.name, cwd, cdLine: cdLine(cwd, shellKind(vscode.env.shell)), line, args: filled, reuse } };
+    });
   }
 
   /** What the run needs and does not have, or null. */
@@ -231,9 +267,17 @@ export class Actions {
     return { run: { script, args, answers: inputs }, line, filled };
   }
 
-  /** Runs the scripts of the group that are in sight, except those that are running already. */
-  runGroup(id: GroupId): Promise<void> {
-    return this.run(this.shownIn(id).filter((script) => !this.runs.isLive(script)));
+  /**
+   * Runs the scripts of the group that are in sight: at once, except those that are running already; or one after another,
+   * when none of them is.
+   */
+  async runGroup(id: GroupId): Promise<void> {
+    const ids = this.shownIn(id);
+    if (this.group(id)?.order !== 'sequence') return this.run(ids.filter((script) => !this.runs.isLive(script)));
+    const scripts = ids.map((script) => this.script(script)).filter((s): s is Script => !!s);
+    const live = scripts.find((s) => this.runs.isLive(s.id));
+    if (live) vscode.window.showInformationMessage(`"${live.name}" is still running. This group runs one after another, from the first script.`);
+    else await this.startInTurn(scripts.map((script) => ({ script, args: script.args })));
   }
 
   async stop(ids: readonly ScriptId[]): Promise<void> {

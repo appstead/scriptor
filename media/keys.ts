@@ -66,6 +66,8 @@ const starHtml = (s: ScriptView): string =>
 interface KeyOptions {
   script: ScriptView;
   run: RunView | undefined;
+  /** Its turn in the group is yet to come. */
+  waits: boolean;
   digit: Digit;
   /** Of its group: a favorite has it outside of the group too. */
   hue: Hue | undefined;
@@ -89,7 +91,7 @@ function keyHtml(options: KeyOptions): string {
   const { script: s, run, digit, hue } = options;
   if (run && isLive(run)) return liveKeyHtml({ ...options, run });
   const id = esc(s.id);
-  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : noteOf(s, run), confirm: s.confirm, star: starHtml(s) });
+  const face = faceHtml({ name: s.name, command: commandOf(s), note: s.missing ? `${icon('search')}${s.missing === s.path ? 'File' : 'Folder'} not found` : options.waits ? `${icon('clock')}Waits for its turn` : noteOf(s, run), confirm: s.confirm, star: starHtml(s) });
   const more = iconButton('menu', s.id, 'more', 'More');
   if (s.missing) {
     return `<article class="key missing ${hueClass(hue)}" data-key="${id}" draggable="true"><div class="cap">
@@ -117,27 +119,33 @@ interface SectionOptions {
   group: GroupView | null;
   scripts: readonly ScriptView[];
   runs: ReadonlyMap<string, RunView>;
+  waiting: ReadonlySet<string>;
   digits: ReadonlyMap<string, number>;
   open: boolean;
   /** Where the group can go. */
   steps: readonly Step[];
 }
 
-function sectionHtml({ title, group, scripts, runs, digits, open, steps }: SectionOptions): string {
+function sectionHtml({ title, group, scripts, runs, waiting, digits, open, steps }: SectionOptions): string {
   const swatch = `<span class="swatch"></span>`;
   const heading = `${esc(title)}<span class="count">${scripts.length}</span>`;
   const quiet = (action: string, name: IconName, label: string, title: string): string =>
     `<button class="quiet" data-action="${action}" data-id="${esc(group?.id ?? '')}" title="${title}" aria-label="${label}">${icon(name)}<span class="label">${label}</span></button>`;
   const live = scripts.filter((s) => isLive(runs.get(s.id))).length;
   const names = open ? '' : `<span class="names">${esc(scripts.map((s) => s.name).join(', '))}</span>`;
+  // One after another starts from the first script: there is no rest to run.
+  const runGroup =
+    group?.order === 'sequence'
+      ? live || !scripts.length ? '' : quiet('run-group', 'play', 'Run in order', 'Run these one after another, each when the one before has ended well')
+      : live < scripts.length ? quiet('run-group', 'play', live ? 'Run the rest' : 'Run all', `Run every script here${live ? ' that is not running' : ''}, each in its own terminal`) : '';
   const head = group
     ? `<h2 draggable="true"><button class="fold" data-action="fold" data-id="${esc(group.id)}" aria-expanded="${open}">${swatch}${icon('chevron')}${heading}</button></h2>${names}
     <div class="group-tools">${steps.map((step) => iconButton(`move-${step}`, group.id, step, `Move the group ${step}`)).join('')}${iconButton('edit-group', group.id, 'pencil', 'Edit the group')}${iconButton('add-script', group.id, 'plus', 'Add a script to this group')}</div>
     ${live ? quiet('stop-group', 'stop', `Stop ${live} running`, 'Stop the scripts here that are running') : ''}
-    ${live < scripts.length ? quiet('run-group', 'play', live ? 'Run the rest' : 'Run all', `Run every script here${live ? ' that is not running' : ''}, each in its own terminal`) : ''}`
+    ${runGroup}`
     : `<h2>${swatch}${heading}</h2>`;
   const body = scripts.length
-    ? `<div class="keys">${scripts.map((s) => keyHtml({ script: s, run: runs.get(s.id), digit: digits.get(s.id), hue: group?.hue })).join('')}</div>`
+    ? `<div class="keys">${scripts.map((s) => keyHtml({ script: s, run: runs.get(s.id), waits: waiting.has(s.id), digit: digits.get(s.id), hue: group?.hue })).join('')}</div>`
     : `<button class="blank" data-action="add-script" data-id="${esc(group?.id ?? '')}">${icon('plus')}Add the first script</button>`;
   return `<section class="group ${hueClass(group?.hue)}${open ? '' : ' folded'}" data-group="${esc(group?.id ?? '')}"><header>${head}</header>${open ? body : ''}</section>`;
 }
@@ -147,6 +155,8 @@ export interface BoardOptions {
   scripts: readonly ScriptView[];
   /** By the id of the script. */
   runs: ReadonlyMap<string, RunView>;
+  /** The scripts whose turn in the group is yet to come. */
+  waiting: ReadonlySet<string>;
   collapsed: ReadonlySet<string>;
 }
 
@@ -159,19 +169,19 @@ export function digitsOf({ groups, scripts, runs, collapsed }: BoardOptions): Ma
 }
 
 /** Above the groups, each key in the colour of its own. */
-function favoritesHtml({ groups, scripts, runs }: BoardOptions, digits: ReadonlyMap<string, number>): string {
-  const keys = scripts.filter((s) => s.favorite).map((s) => keyHtml({ script: s, run: runs.get(s.id), digit: digits.get(s.id), hue: groups.find((g) => g.id === s.groupId)?.hue }));
+function favoritesHtml({ groups, scripts, runs, waiting }: BoardOptions, digits: ReadonlyMap<string, number>): string {
+  const keys = scripts.filter((s) => s.favorite).map((s) => keyHtml({ script: s, run: runs.get(s.id), waits: waiting.has(s.id), digit: digits.get(s.id), hue: groups.find((g) => g.id === s.groupId)?.hue }));
   return keys.length ? `<section class="group favorites"><header><h2>${icon('starred')}Favorites<span class="count">${keys.length}</span></h2></header><div class="keys">${keys.join('')}</div></section>` : '';
 }
 
 export function boardHtml(board: BoardOptions): string {
-  const { groups, scripts, runs, collapsed } = board;
+  const { groups, scripts, runs, waiting, collapsed } = board;
   const digits = digitsOf(board);
   const loose = scripts.filter((s) => !s.groupId);
   return [
     favoritesHtml(board, digits),
-    ...groups.map((group) => sectionHtml({ title: group.name, group, scripts: scripts.filter((s) => s.groupId === group.id), runs, digits, open: !collapsed.has(group.id), steps: stepsOf(groups, group.id) })),
-    loose.length ? sectionHtml({ title: groups.length ? 'No group' : 'Scripts', group: null, scripts: loose, runs, digits, open: true, steps: [] }) : '',
+    ...groups.map((group) => sectionHtml({ title: group.name, group, scripts: scripts.filter((s) => s.groupId === group.id), runs, waiting, digits, open: !collapsed.has(group.id), steps: stepsOf(groups, group.id) })),
+    loose.length ? sectionHtml({ title: groups.length ? 'No group' : 'Scripts', group: null, scripts: loose, runs, waiting, digits, open: true, steps: [] }) : '',
     `<button class="quiet new-group" data-action="add-group">${icon('plus')}New group</button>`,
   ].join('');
 }

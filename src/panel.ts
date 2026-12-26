@@ -100,7 +100,7 @@ export class DashboardPanel {
 
   private sendRuns(): void {
     // Nothing is lost before the page is up: it is sent all of them then.
-    if (this.ready) this.post({ type: 'runs', runs: this.runs.allShown() });
+    if (this.ready) this.post({ type: 'runs', runs: this.runs.allShown(), waiting: this.runs.allWaiting() });
   }
 
   private async look(): Promise<void> {
@@ -111,7 +111,7 @@ export class DashboardPanel {
   private async sendState(): Promise<void> {
     const { groups, scripts } = this.store.get();
     const missing = await Promise.all(scripts.map(missingPath));
-    const groupViews: GroupView[] = groups.map((g) => ({ id: g.id, name: g.name, hue: g.hue }));
+    const groupViews: GroupView[] = groups.map((g) => ({ id: g.id, name: g.name, hue: g.hue, order: g.order }));
     const scriptViews: ScriptView[] = scripts.map((s, i) => ({
       id: s.id,
       type: s.type,

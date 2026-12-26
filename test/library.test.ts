@@ -19,7 +19,8 @@ test('parseLibrary survives anything and keeps only usable entries', () => {
       { id: 's3' },
     ],
   });
-  assert.deepEqual(lib.groups, [{ id: 'g1', name: 'Deploy', hue: 'violet' }]);
+  assert.deepEqual(lib.groups, [{ id: 'g1', name: 'Deploy', hue: 'violet', order: 'parallel' }]);
+  assert.deepEqual(parseLibrary({ groups: [{ id: 'a', name: 'A', order: 'sequence' }, { id: 'b', name: 'B', order: 'random' }] }).groups.map((g) => g.order), ['sequence', 'parallel']);
   assert.deepEqual(lib.scripts.map((s) => [s.id, s.name, s.groupId, s.lastRunAt]), [['s1', 'b.sh', null, 0], ['s2', 'N', 'g1', 5]]);
 });
 
@@ -28,7 +29,7 @@ test('validateScript wants an absolute path', () => {
   assert.match(validateScript(draft({ path: 'rel/a.sh' })) ?? '', /absolute/);
   assert.match(validateScript(draft({ cwd: 'rel' })) ?? '', /working directory/);
   assert.equal(validateScript(draft()), null);
-  assert.match(validateGroup({ id: null, name: ' ', hue: 'blue' }) ?? '', /name/);
+  assert.match(validateGroup({ id: null, name: ' ', hue: 'blue', order: 'parallel' }) ?? '', /name/);
 });
 
 test('validateScript wants a command and an absolute folder for a command', () => {
@@ -89,9 +90,9 @@ test('saveScript edits in place, keeps lastRunAt and drops an unknown group', ()
 });
 
 test('removeGroup leaves its scripts ungrouped', () => {
-  let lib = saveGroup({ groups: [], scripts: [] }, { id: null, name: ' Stack ', hue: 'green' }, ids);
+  let lib = saveGroup({ groups: [], scripts: [] }, { id: null, name: ' Stack ', hue: 'green', order: 'sequence' }, ids);
   const gid = lib.groups[0]!.id as GroupId;
-  assert.equal(lib.groups[0]?.name, 'Stack');
+  assert.deepEqual([lib.groups[0]?.name, lib.groups[0]?.order], ['Stack', 'sequence']);
   lib = saveScript(lib, draft({ groupId: gid }), ids);
   assert.equal(lib.scripts[0]?.groupId, gid);
   lib = removeGroup(lib, gid);
@@ -166,7 +167,7 @@ test('importScripts puts the scripts in a new group, one there is, or none', () 
 });
 
 test('groupNamed takes the group that is there, else a new one', () => {
-  const lib = saveGroup(parseLibrary({}), { id: null, name: 'app', hue: 'blue' }, () => 'g');
+  const lib = saveGroup(parseLibrary({}), { id: null, name: 'app', hue: 'blue', order: 'parallel' }, () => 'g');
   assert.deepEqual(groupNamed(lib, 'app'), { id: 'g' });
   assert.deepEqual(groupNamed(lib, 'web'), { newName: 'web' });
 });

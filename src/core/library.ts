@@ -26,7 +26,7 @@ export function parseLibrary(raw: unknown): Library {
   const groups: Group[] = [];
   for (const g of Array.isArray(raw['groups']) ? raw['groups'] : []) {
     if (!isRecord(g) || !text(g['id']) || !text(g['name']) || groups.some((x) => x.id === g['id'])) continue;
-    groups.push({ id: text(g['id']) as GroupId, name: text(g['name']), hue: isHue(g['hue']) ? g['hue'] : 'violet' });
+    groups.push({ id: text(g['id']) as GroupId, name: text(g['name']), hue: isHue(g['hue']) ? g['hue'] : 'violet', order: g['order'] === 'sequence' ? 'sequence' : 'parallel' });
   }
   const scripts: Script[] = [];
   for (const s of Array.isArray(raw['scripts']) ? raw['scripts'] : []) {
@@ -143,7 +143,7 @@ export interface Imports {
 
 export function importScripts(lib: Library, { drafts, group }: Imports, makeId: MakeId = uuid): Library {
   const hue = HUES[lib.groups.length % HUES.length] ?? 'violet';
-  const grouped = group && 'newName' in group ? saveGroup(lib, { id: null, name: group.newName, hue }, makeId) : lib;
+  const grouped = group && 'newName' in group ? saveGroup(lib, { id: null, name: group.newName, hue, order: 'parallel' }, makeId) : lib;
   const groupId = group === null ? null : 'id' in group ? group.id : grouped.groups.at(-1)?.id ?? null;
   return addScripts(grouped, drafts.map((draft) => ({ ...draft, groupId })), makeId);
 }
@@ -181,7 +181,7 @@ export const removeScript = (lib: Library, id: ScriptId): Library => ({ ...lib, 
 
 export function saveGroup(lib: Library, draft: GroupDraft, makeId: MakeId = uuid): Library {
   const existing = lib.groups.find((g) => g.id === draft.id);
-  const group: Group = { id: existing?.id ?? (makeId() as GroupId), name: draft.name.trim(), hue: draft.hue };
+  const group: Group = { id: existing?.id ?? (makeId() as GroupId), name: draft.name.trim(), hue: draft.hue, order: draft.order };
   return { ...lib, groups: existing ? lib.groups.map((g) => (g === existing ? group : g)) : [...lib.groups, group] };
 }
 

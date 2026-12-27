@@ -1,6 +1,6 @@
 # Scriptor
 
-![Scriptor finds the scripts of a project, runs dev with a click and deploy with the arguments typed after its name](docs/images/demo.gif)
+![Scriptor finds the scripts of a project, runs dev with a click and deploy with the arguments typed after its name, and keeps deploy on top as a favorite](docs/images/demo.gif)
 
 Stop looking for that one script, and for the flags it needs. Scriptor keeps your scripts and commands in one place, in groups, and runs each one in a terminal with a click, the same as if you had typed it yourself.
 
@@ -12,7 +12,7 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 
 It needs VS Code 1.93 or newer.
 
-![The dashboard: scripts as keys in three groups, one is running, one has failed](docs/images/dashboard.png)
+![The dashboard: the favorites on top, a group that runs one after another, one script that has failed, and the scripts shared with the project](docs/images/dashboard.png)
 
 ## Using it
 
@@ -24,7 +24,7 @@ It needs VS Code 1.93 or newer.
 
   *Default arguments* are added to every plain run. Choose a group if you want one, or make a new one right there.
 
-  ![The dialog of a new script: a path, a name, arguments and a group](docs/images/add.png)
+  ![The dialog of a new script: a path, a name, arguments, a group, and whether to ask before running](docs/images/add.png)
 - **From the Explorer**: right-click a script file, or its editor tab, and choose *Add to Scriptor* or *Run in Scriptor*. The second runs the file without adding it; a file you have already added runs with its own interpreter and arguments. Several selected files work too.
 - **First time in a project**: when Scriptor has nothing to show, it looks for scripts in the open project and offers what it finds, with the usual ones (`dev`, `build`, `test` and the like) already ticked. *Add* puts them into a group with the name of the project. It only looks in a folder you trust, and runs nothing.
 - **Import**: *Import from Project…* finds what the open project has to run: the scripts of every `package.json` (with npm, pnpm, yarn or bun, by the lock file), the targets of a `Makefile`, and the script files in `scripts`, `script`, `bin` and `tools`. Tick what you want and choose a group. *Import from Folder…* does the same for any one folder, e.g. `~/bin`; it is on the right-click menu of folders too.

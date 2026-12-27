@@ -1,3 +1,9 @@
+## [0.9.0](https://github.com/appstead/scriptor/compare/scriptor-v0.8.2...scriptor-v0.9.0) (2026-12-27)
+
+### Features
+
+* a new logo, an S made of < and > ([#3](https://github.com/appstead/scriptor/issues/3)) ([a9e50d0](https://github.com/appstead/scriptor/commit/a9e50d09ada7e274598577456dfeda6f9e847874))
+
 ## [0.8.2](https://github.com/appstead/scriptor/compare/scriptor-v0.8.1...scriptor-v0.8.2) (2026-12-27)
 
 ### Bug Fixes

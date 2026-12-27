@@ -5,6 +5,8 @@ import type { ScriptId } from './core/types';
 
 /** How long a new terminal may be quiet before it is taken for one that tells nothing. */
 const SILENT_MS = 5_000;
+/** How much longer a queue waits for such a terminal: a shell with a lot to load at its start is only late. */
+const LATE_MS = 25_000;
 /** After a line has ended the shell says with its next prompt which folder it is in: until then it is not known. */
 const PROMPT_MS = 500;
 /** How long a shell has to go back to the folder of the script. */
@@ -206,9 +208,18 @@ export class Runs implements vscode.Disposable {
   /** The state the run of the script ends in; `silent` when nobody will tell how it ends. */
   private async endOf(id: ScriptId): Promise<RunState> {
     const run = this.of(id);
+    const silent: RunState = { kind: 'silent' };
+    if (!run) return silent;
     // As it was then: a restart begins a new state right after the end.
-    let end: RunState = { kind: 'silent' };
-    if (run) await this.until(run, (state) => (end = state).kind === 'ended' || state.kind === 'silent');
+    let end: RunState | undefined;
+    const isOverNow = (state: RunState): boolean => {
+      if (isOver(state)) end = state;
+      return isOver(state);
+    };
+    while (!end) {
+      await this.until(run, (state) => isOverNow(state) || state.kind === 'silent');
+      if (!end && !(await this.until(run, (state) => isOverNow(state) || state.kind !== 'silent', LATE_MS))) return silent;
+    }
     return end;
   }
 

@@ -4,6 +4,7 @@ import { draftsFrom, offersFrom } from './core/discover';
 import type { GroupChoice, Imports } from './core/library';
 import type { Group, Library, Offer, ScriptDraft } from './core/types';
 import { folderSources, projectSources } from './discover';
+import { projectName } from './remote';
 
 export interface PickImportsOptions {
   /** What is there already is not offered. */
@@ -32,7 +33,7 @@ export async function pickImports({ library, groups, folder }: PickImportsOption
   const picked = await vscode.window.showQuickPick(itemsOf(fresh), { title: TITLE, placeHolder: 'Choose what to add', canPickMany: true, matchOnDescription: true, ignoreFocusOut: true });
   const drafts = (picked ?? []).flatMap(({ draft }) => draft ?? []);
   if (!drafts.length) return undefined;
-  const group = await pickGroup(groups, folder ? path.basename(folder) : vscode.workspace.name ?? path.basename(root));
+  const group = await pickGroup(groups, folder ? path.basename(folder) : projectName() ?? path.basename(root));
   return group === undefined ? undefined : { drafts, group };
 }
 

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { isOfProject } from './core/project';
+import { projectName } from './remote';
 import type { ScopeName } from './core/scope';
 import type { Script } from './core/types';
 
@@ -24,7 +25,7 @@ export class Scope implements vscode.Disposable {
 
   /** The name of the open project, or null when there is none. */
   get project(): string | null {
-    return this.folders().length ? vscode.workspace.name ?? null : null;
+    return this.folders().length ? projectName() ?? null : null;
   }
 
   get name(): ScopeName {

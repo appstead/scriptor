@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
+import { FileState, mementoState } from './src/state';
 import { Store } from './src/store';
 import { Shared } from './src/shared';
 import { Catalog } from './src/catalog';
+import { isRemote } from './src/remote';
 import { Runs } from './src/runs';
 import { Scope } from './src/scope';
 import { Actions } from './src/actions';
@@ -37,11 +39,12 @@ async function offerUndo(removal: Removal | undefined): Promise<void> {
   if (removal && (await vscode.window.showInformationMessage(`${removal.text}.`, 'Undo'))) await removal.undo();
 }
 
-export function activate(context: vscode.ExtensionContext): void {
-  const store = new Store(context.globalState);
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const state = isRemote() ? await FileState.open(vscode.Uri.joinPath(context.globalStorageUri, 'state.json').fsPath) : mementoState(context.globalState);
+  const store = new Store(state);
   const runs = new Runs();
   const scope = new Scope(context.workspaceState);
-  const shared = new Shared(context.globalState);
+  const shared = new Shared(state);
   const catalog = new Catalog(store, shared);
   const actions = new Actions({ store, shared, catalog, runs, scope });
   const tree = new ScriptTree(catalog, shared, runs, scope, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
@@ -112,8 +115,9 @@ export function activate(context: vscode.ExtensionContext): void {
     view.onDidChangeVisibility(checkDisk),
     catalog.onDidChange(checkDisk),
     scope.onDidChange(nameScope),
-    vscode.window.onDidChangeWindowState((state) => {
-      if (!state.focused) return;
+    vscode.window.onDidChangeWindowState(async ({ focused }) => {
+      if (!focused) return;
+      await state.refresh();
       store.refresh();
       shared.refresh();
       checkDisk();

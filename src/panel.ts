@@ -11,6 +11,7 @@ import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from
 import type { Actions, Removal } from './actions';
 import type { Catalog } from './catalog';
 import { missingPath } from './disk';
+import { isRemote } from './remote';
 import type { Runs } from './runs';
 import type { Scope } from './scope';
 import type { Shared } from './shared';
@@ -142,7 +143,7 @@ export class DashboardPanel {
       shared: isShared(s.id),
       news: this.shared.isNews(s),
     }));
-    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS, project: this.scope.project, scope: this.scope.name, problems: this.shared.problems });
+    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS, project: this.scope.project, scope: this.scope.name, problems: this.shared.problems, remote: isRemote() });
   }
 
   private async handle(message: ClientMessage): Promise<void> {

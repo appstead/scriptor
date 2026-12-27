@@ -212,8 +212,15 @@ export function scopeHtml(project: string | null, scope: ScopeName): string {
   return project === null ? '' : tab('project', project, `Only the scripts in the folder of ${project}`) + tab('all', 'All projects', 'Every script there is');
 }
 
-/** `siblings` are the scripts in sight in its group. */
-export function menuHtml(s: ScriptView, { run, siblings }: { run: RunView | undefined; siblings: readonly ScriptView[] }): string {
+interface MenuOptions {
+  run: RunView | undefined;
+  /** The scripts in sight in its group. */
+  siblings: readonly ScriptView[];
+  /** The files are on another machine: no file manager here shows them. */
+  remote: boolean;
+}
+
+export function menuHtml(s: ScriptView, { run, siblings, remote }: MenuOptions): string {
   const item = (action: string, name: IconName, label: string, note = ''): string =>
     `<button role="menuitem" tabindex="-1" data-action="${action}" data-id="${esc(s.id)}">${icon(name)}<span>${label}${note ? `<small>${note}</small>` : ''}</span></button>`;
   const live = isLive(run);
@@ -227,7 +234,7 @@ export function menuHtml(s: ScriptView, { run, siblings }: { run: RunView | unde
     ...stepsOf(siblings, s.id).map((step) => item(`move-${step}`, step, `Move ${step}`, s.favorite ? 'In its group' : '')),
     s.shared ? item('open-shared', 'pencil', 'Edit in the shared file', 'For everyone in the project') : item('edit-script', 'pencil', 'Edit') + item('duplicate', 'copy', 'Duplicate'),
     !s.missing && s.type === 'file' ? item('open-file', 'file', 'Open file') : '',
-    s.missing ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),
+    s.missing || remote ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),
     item('copy-keybinding', 'keyboard', 'Copy keybinding', 'To run it with a key of your own'),
     s.here && !s.shared && !s.missing && !live ? item('share', 'people', 'Share with the project', 'Moves it to .vscode/scriptor.json') : '',
     s.shared ? '' : `<hr>${item('remove-script', 'cross', 'Remove from Scriptor', s.type === 'file' ? 'The file stays on disk' : '')}`,

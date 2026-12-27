@@ -29,6 +29,7 @@ let scripts: ScriptView[] = [];
 let kinds: Record<string, KindView> = {};
 let project: string | null = null;
 let scope: ScopeName = 'all';
+let remote = false;
 let runs: ReadonlyMap<string, RunView> = new Map();
 let waiting: ReadonlySet<string> = new Set();
 /** What is wrong with the file the project shares. */
@@ -298,7 +299,7 @@ document.addEventListener('dragend', () => {
 function openMenu(script: ScriptView, at: { right: number; top: number; bottom: number }): void {
   const menu = el('menu');
   if (menu.classList.contains('hidden')) opener = focused();
-  menu.innerHTML = menuHtml(script, { run: runs.get(script.id), siblings: siblingsIn(script.groupId) });
+  menu.innerHTML = menuHtml(script, { run: runs.get(script.id), siblings: siblingsIn(script.groupId), remote });
   menu.classList.remove('hidden');
   const { width, height } = menu.getBoundingClientRect();
   const below = at.bottom + 6 + height <= window.innerHeight;
@@ -610,6 +611,7 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       project = m.project;
       scope = m.scope;
       problems = m.problems;
+      remote = m.remote;
       loaded = true;
       closeMenu();
       seek();

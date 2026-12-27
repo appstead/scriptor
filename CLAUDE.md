@@ -7,8 +7,10 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | Path | What |
 |---|---|
 | `extension.ts` | only wires `activate()`: commands, the tree view, the quick picks, disposables |
-| `src/store.ts` | `Store`: the library in `globalState`, and the event that it changed |
-| `src/shared.ts` | `Shared`: the scripts the open folders share in `.vscode/scriptor.json`, and what is personal about them in `globalState` |
+| `src/state.ts` | `State`: where things are saved; `globalState` in a local window, a file (`FileState`) in a remote one |
+| `src/remote.ts` | whether the window is on another machine, and the name of the project without what VS Code adds to it there |
+| `src/store.ts` | `Store`: the library in the `State`, and the event that it changed |
+| `src/shared.ts` | `Shared`: the scripts the open folders share in `.vscode/scriptor.json`, and what is personal about them in the `State` |
 | `src/catalog.ts` | `Catalog`: the library and the shared scripts together; what is shown and run comes from here |
 | `src/runs.ts` | `Runs`: the runs of this window and their terminals; starts, stops and restarts them |
 | `src/scope.ts` | `Scope`: whether this window shows only the scripts of its project; kept in `workspaceState` |
@@ -36,9 +38,11 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 
 **How a run goes** is what the shell integration of VS Code tells about its terminal (`onDidStart…`/`onDidEndTerminalShellExecution`), and `nextState` makes a state of it. Without shell integration the state is `silent`: do not guess. A group with `order: 'sequence'` runs by `Runs.startInTurn`: the next script starts only after code 0, and everything else, a silent shell too, ends the queue. Runs and queues live in memory only, and so does what *Run Last Script* repeats: the answers in it may be secrets. The dashboard gets them in a message of its own (`runs`), because `state` checks the disk. A terminal is used again, by a restart or a new run, only when the shell has said that nothing runs in it (`isFree`), and after a `cd` when it is in another folder; the shell tells its folder only with the next prompt, hence `PROMPT_MS`. Stop is Ctrl+C; Scriptor closes a terminal only when the user agrees to it.
 
+**A remote window** (SSH, WSL, a container) has the extension on the remote machine (`extensionKind: ["workspace"]`): there `process.platform`, the home folder, the files and `file:` addresses are those of the terminals. Its `globalState` would still be the one of the user's computer, for all machines together, hence `FileState`, a file in the `globalStorageUri` of that machine. `update` reads it again before every change, and refuses to write over one it cannot read.
+
 **What is in sight.** `Scope` narrows the view, the dashboard and what is done to a group: nothing that is hidden is run or stopped with its group. The library itself and the quick picks of single scripts stay whole. All is shown until the user chooses.
 
-**The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
+**The library** is one value in the `State` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
 
 **Shared scripts** come from a file anyone could have written. `parseShared` takes only paths inside of the project and text without characters that hide something, and leaves out the rest. They are read only in a trusted folder, and `prepare` asks before a script is run for the first time and when `contentOf` it has changed: whatever new field decides what is run belongs in `contentOf`. Their ids begin with `shared:` and the folder, so `isShared` tells them everywhere. They are run and marked (`Catalog.mark`) like any other, but `Store` does not have them: an edit of the library cannot touch them. What was personal about a script stays when it is gone, because another branch may bring it back.
 

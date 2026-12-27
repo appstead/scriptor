@@ -46,7 +46,7 @@
   },
   "main": "./dist/extension.js",
   "extensionKind": [
-    "ui"
+    "workspace"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -436,7 +436,7 @@
         },
         {
           "command": "scriptor.reveal",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)/ && !remoteName",
           "group": "2_edit@4"
         },
         {
@@ -538,29 +538,29 @@
       "explorer/context": [
         {
           "command": "scriptor.runFile",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
           "group": "scriptor@1"
         },
         {
           "command": "scriptor.addFile",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i && !explorerResourceIsFolder",
           "group": "scriptor@2"
         },
         {
           "command": "scriptor.importFolder",
-          "when": "resourceScheme == file && explorerResourceIsFolder",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && explorerResourceIsFolder",
           "group": "scriptor@1"
         }
       ],
       "editor/title/context": [
         {
           "command": "scriptor.runFile",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i",
           "group": "scriptor@1"
         },
         {
           "command": "scriptor.addFile",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && resourceExtname =~ /^\\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|php|pl|lua|go|ps1|bat|cmd)$/i",
           "group": "scriptor@2"
         }
       ]

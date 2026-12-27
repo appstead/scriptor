@@ -106,9 +106,9 @@ export type ClientMessage =
 export type HostMessage =
   /**
    * `project` is the name of the open project; null when there is none, and then `scope` is `all`. `problems` say what is
-   * wrong with the file the project shares.
+   * wrong with the file the project shares. `remote`: the window is on another machine, whose files no file manager here shows.
    */
-  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName; problems: string[] }
+  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName; problems: string[]; remote: boolean }
   /**
    * Apart from `state`: a run changes often, and the library does not have to be read and checked for it. `waiting` are the
    * scripts whose turn is yet to come.

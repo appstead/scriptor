@@ -110,4 +110,16 @@ A project can bring its scripts along: put them into `.vscode/scriptor.json` and
 
 To suggest Scriptor to everyone who opens the project, add it to `.vscode/extensions.json`: `{ "recommendations": ["bondevn.scriptor"] }`.
 
-Your own scripts and groups are stored in VS Code's global state on this machine; they are not synced, because the paths are machine-specific.
+## SSH, WSL and containers
+
+In a remote window Scriptor runs on the remote machine, where the files and the terminals are. Install it there once: VS Code offers *Install in SSH: …* (or *in WSL*, *in Container*) next to Scriptor in the *Extensions* view. For a dev container, put it into `devcontainer.json`:
+
+```json
+{ "customizations": { "vscode": { "extensions": ["bondevn.scriptor"] } } }
+```
+
+Every machine has scripts of its own: those of your computer are not shown in a remote window, and the other way round. In a container they can be gone after a rebuild, so share what a project needs in its `.vscode/scriptor.json`. *Reveal in File Manager* is only there in a local window.
+
+## Where it is kept
+
+Your own scripts and groups are stored in VS Code's global state on your computer, and for a remote window in a file on that machine. They are not synced, because the paths are machine-specific.

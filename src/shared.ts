@@ -6,6 +6,7 @@ import { SHARED_FILE, addToShared, agreeTo, isNews, isSharedIn, keepPersonal, pa
 import { isOfProject } from './core/project';
 import type { PersonalById, SharedFile } from './core/shared';
 import type { Group, Library, Script, ScriptId } from './core/types';
+import type { State } from './state';
 
 const KEY = 'scriptor.shared';
 /** An editor or git may write the file in several steps. */
@@ -13,7 +14,7 @@ const SETTLE_MS = 200;
 
 /**
  * The scripts that the open folders share in `.vscode/scriptor.json`, read only where the user trusts them. What is
- * personal about them (the favorites, the history, what the user agreed to run) is in VS Code's global state.
+ * personal about them (the favorites, the history, what the user agreed to run) is saved apart, next to the library.
  */
 export class Shared implements vscode.Disposable {
   /** By the folder they are in. */
@@ -29,7 +30,7 @@ export class Shared implements vscode.Disposable {
   /** The files were read once: before that a command does not know their scripts. */
   readonly ready: Promise<void>;
 
-  constructor(private readonly memento: vscode.Memento) {
+  constructor(private readonly state: State) {
     this.personal = this.saved();
     this.subscriptions = vscode.Disposable.from(
       this.changed,
@@ -63,7 +64,7 @@ export class Shared implements vscode.Disposable {
   }
 
   agree(scripts: readonly Script[]): Promise<void> {
-    return this.save(agreeTo(this.saved(), scripts));
+    return this.save((saved) => agreeTo(saved, scripts));
   }
 
   /**
@@ -89,15 +90,14 @@ export class Shared implements vscode.Disposable {
     if (shared) {
       const { favorite, recentArgs, lastRunAt } = script;
       // It is the line of the user: nothing new to agree to.
-      await this.save(agreeTo(keepPersonal(this.saved(), [{ ...shared, favorite, recentArgs, lastRunAt }]), [shared]));
+      await this.save((saved) => agreeTo(keepPersonal(saved, [{ ...shared, favorite, recentArgs, lastRunAt }]), [shared]));
     }
     return { file, id: added.id };
   }
 
   /** Of the change only what is personal is kept: the files are not written to. */
   update(change: (library: Library) => Library): Promise<void> {
-    const saved = this.saved();
-    return this.save(keepPersonal(saved, change(withPersonal(this.library, saved)).scripts));
+    return this.save((saved) => keepPersonal(saved, change(withPersonal(this.library, saved)).scripts));
   }
 
   /** Takes over what another window saved. */
@@ -106,9 +106,8 @@ export class Shared implements vscode.Disposable {
     if (!isDeepStrictEqual(saved, this.personal)) this.show(saved);
   }
 
-  private async save(personal: PersonalById): Promise<void> {
-    this.show(personal);
-    await this.memento.update(KEY, personal);
+  private async save(change: (saved: PersonalById) => PersonalById): Promise<void> {
+    this.show(await this.state.update(KEY, (saved) => change(parsePersonal(saved))));
   }
 
   private show(personal: PersonalById): void {
@@ -145,7 +144,7 @@ export class Shared implements vscode.Disposable {
   }
 
   private saved(): PersonalById {
-    return parsePersonal(this.memento.get<unknown>(KEY));
+    return parsePersonal(this.state.get(KEY));
   }
 
   dispose(): void {

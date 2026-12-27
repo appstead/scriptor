@@ -73,7 +73,7 @@ A new file in the root ends up in the `.vsix` unless `.vscodeignore` lists it.
 
 `principles.md` and `typescript.md` apply to every `.ts`. `ts-performance` is loaded only for the hot paths listed in its description, and readability wins elsewhere.
 
-The only git hook is husky's `commit-msg` (`.husky/commit-msg`), which strips AI-attribution trailers from commit messages. `npm install` activates it through the `prepare` script, so run it once after cloning. CI (`ci.yml`) and releases (`release.yml`) are paused (`workflow_dispatch` only): run the checks locally and verify PR titles by hand.
+The only git hook is husky's `commit-msg` (`.husky/commit-msg`), which strips AI-attribution trailers from commit messages. `npm install` activates it through the `prepare` script, so run it once after cloning. CI (`ci.yml`) checks every pull request to `main`, on Linux and Windows, and its title. It does not see what is pushed to `main` directly: run the checks locally before that. Releases (`release.yml`) are paused (`workflow_dispatch` only).
 
 ## Writing code
 

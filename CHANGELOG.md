@@ -1,3 +1,9 @@
+## [0.8.1](https://github.com/appstead/scriptor/compare/scriptor-v0.8.0...scriptor-v0.8.1) (2026-12-27)
+
+### Bug Fixes
+
+* **run:** run scripts in WSL, SSH and dev containers ([8b1bed9](https://github.com/appstead/scriptor/commit/8b1bed939f031525f21f7d925ea323b7dd7a2969))
+
 ## [0.8.0](https://github.com/appstead/scriptor/compare/scriptor-v0.7.0...scriptor-v0.8.0) (2026-12-27)
 
 ### Features

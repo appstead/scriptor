@@ -430,12 +430,12 @@
 - перший запуск кожного спільного скрипта показує повний рядок і просить підтвердження. Якщо рядок змінився, питаємо знову.
 
 **Що робимо**
-- [ ] `src/core/shared.ts`: `parseShared(raw, root)`. Непридатне відкидається, а не кидає виняток.
-- [ ] `src/shared.ts`: читання й `FileSystemWatcher` із затримкою 100–300 мс, окремо для кожної папки multi-root проєкту.
-- [ ] JSON Schema через `contributes.jsonValidation`.
-- [ ] Окрема секція *Shared* у дереві й на дашборді.
-- [ ] *Share with Project*: переносить скрипт із бібліотеки у файл із відносним шляхом.
-- [ ] README: приклад і порада додати Scriptor до `.vscode/extensions.json`.
+- [x] `src/core/shared.ts`: `parseShared(raw, root)`. Непридатне відкидається, а не кидає виняток.
+- [x] `src/shared.ts`: читання й `FileSystemWatcher` із затримкою 100–300 мс, окремо для кожної папки multi-root проєкту.
+- [x] JSON Schema через `contributes.jsonValidation`.
+- [x] Окрема секція *Shared* у дереві й на дашборді.
+- [x] *Share with Project*: переносить скрипт із бібліотеки у файл із відносним шляхом.
+- [x] README: приклад і порада додати Scriptor до `.vscode/extensions.json`.
 
 **Тести:** зламаний JSON, `../`, абсолютні шляхи, дублікати id, невідома версія.
 

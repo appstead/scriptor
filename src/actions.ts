@@ -10,6 +10,7 @@ import { keybindingOf } from './core/keybinding';
 import { addScripts, draftOf, duplicateScript, emptyLibrary, findSame, forgetAllArgs, forgetArgs, groupNamed, importScripts, markRun, moveGroup, moveScript, rememberArgs, removeGroup, removeScript, setFavorite, undoRemoval, validateScript } from './core/library';
 import type { Imports, ScriptPlace } from './core/library';
 import { fillPlaceholders, findPlaceholders } from './core/placeholders';
+import { SHARED_FILE } from './core/shared';
 import { haltAt } from './core/turns';
 import type { Group, GroupId, Library, Offer, Script, ScriptDraft, ScriptId } from './core/types';
 import { exists, missingPath } from './disk';
@@ -330,6 +331,29 @@ export class Actions {
   async openFile(id: ScriptId): Promise<void> {
     const script = this.script(id);
     if (script?.type === 'file') await vscode.window.showTextDocument(vscode.Uri.file(script.path));
+  }
+
+  /** Moves the script from the library to the file its project shares. */
+  async share(id: ScriptId): Promise<void> {
+    const { scripts, groups } = this.store.get();
+    const script = scripts.find((s) => s.id === id);
+    if (!script) return;
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showInformationMessage('Scriptor shares scripts only when you trust the folder that is open.');
+      return;
+    }
+    if (this.runs.isLive(id)) {
+      vscode.window.showInformationMessage(`"${script.name}" is running. Stop it first, then share it.`);
+      return;
+    }
+    const added = await this.shared.add(script, groups.find((g) => g.id === script.groupId));
+    if ('problem' in added) {
+      vscode.window.showErrorMessage(`Scriptor: "${script.name}" cannot be shared, ${added.problem}`);
+      return;
+    }
+    await this.store.update((lib) => removeScript(lib, id));
+    const open = await vscode.window.showInformationMessage(`"${script.name}" is in ${SHARED_FILE} now. Look it over and commit it to share it.`, 'Open File');
+    if (open) await vscode.window.showTextDocument(vscode.Uri.file(added.file));
   }
 
   /** Opens the file of the project that has this script or group; without an id, the one there is. */

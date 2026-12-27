@@ -234,6 +234,11 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "scriptor.shareScript",
+        "title": "Share with Project",
+        "category": "Scriptor"
+      },
+      {
         "command": "scriptor.openShared",
         "title": "Open the Shared File",
         "category": "Scriptor",
@@ -440,6 +445,11 @@
           "group": "2_edit@5"
         },
         {
+          "command": "scriptor.shareScript",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command)(?!.*running).*here$/",
+          "group": "2_edit@6"
+        },
+        {
           "command": "scriptor.editGroup",
           "when": "view == scriptor.scripts && viewItem =~ /^group(?!.*shared)/",
           "group": "2_edit@1"
@@ -518,6 +528,10 @@
         },
         {
           "command": "scriptor.openShared",
+          "when": "false"
+        },
+        {
+          "command": "scriptor.shareScript",
           "when": "false"
         }
       ],

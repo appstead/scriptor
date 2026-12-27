@@ -2,9 +2,10 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { isDeepStrictEqual } from 'util';
-import { SHARED_FILE, agreeTo, isNews, isSharedIn, keepPersonal, parsePersonal, parseShared, withPersonal } from './core/shared';
+import { SHARED_FILE, addToShared, agreeTo, isNews, isSharedIn, keepPersonal, parsePersonal, parseShared, withPersonal } from './core/shared';
+import { isOfProject } from './core/project';
 import type { PersonalById, SharedFile } from './core/shared';
-import type { Library, Script } from './core/types';
+import type { Group, Library, Script, ScriptId } from './core/types';
 
 const KEY = 'scriptor.shared';
 /** An editor or git may write the file in several steps. */
@@ -63,6 +64,34 @@ export class Shared implements vscode.Disposable {
 
   agree(scripts: readonly Script[]): Promise<void> {
     return this.save(agreeTo(this.saved(), scripts));
+  }
+
+  /**
+   * Adds the script to the file of its project, with what is personal about it. Returns the file and the new id, or why it
+   * cannot be added.
+   */
+  async add(script: Script, group: Group | undefined): Promise<{ file: string; id: ScriptId } | { problem: string }> {
+    // The innermost one, when a folder is open together with one inside of it.
+    const [root] = foldersOnDisk().filter((folder) => isOfProject(script, { folders: [folder], platform: process.platform })).sort((a, b) => b.length - a.length);
+    if (root === undefined) return { problem: 'it is not of the project that is open.' };
+    const file = path.join(root, SHARED_FILE);
+    if (vscode.workspace.textDocuments.some((doc) => doc.isDirty && doc.uri.scheme === 'file' && doc.uri.fsPath === file)) return { problem: `${SHARED_FILE} has changes that are not saved. Save it first.` };
+    const content = await fs.promises.readFile(file, 'utf8').catch((e: unknown) => {
+      if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null;
+      throw e;
+    });
+    const added = addToShared({ content, root, script, group });
+    if ('problem' in added) return added;
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, added.content);
+    await this.read();
+    const shared = this.library.scripts.find((s) => s.id === added.id);
+    if (shared) {
+      const { favorite, recentArgs, lastRunAt } = script;
+      // It is the line of the user: nothing new to agree to.
+      await this.save(agreeTo(keepPersonal(this.saved(), [{ ...shared, favorite, recentArgs, lastRunAt }]), [shared]));
+    }
+    return { file, id: added.id };
   }
 
   /** Of the change only what is personal is kept: the files are not written to. */

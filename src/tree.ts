@@ -128,8 +128,8 @@ export class ScriptTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dis
     const hue = this.catalog.get().groups.find((g) => g.id === script.groupId)?.hue ?? 'none';
     item.iconPath = missing && !live ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')) : this.icon(live ? 'live' : 'key', hue);
     // The menus of package.json: a script that is missing can be edited or removed, not run or opened; one that runs can
-    // be stopped, and an open terminal can be shown.
-    item.contextValue = [missing ? 'missing' : script.type === 'file' ? 'script' : 'command', script.favorite && 'favorite', live && 'running', run?.open && 'open', isShared(script.id) && 'shared'].filter(Boolean).join('.');
+    // be stopped, and an open terminal can be shown. One that is `here` can be shared with the project.
+    item.contextValue = [missing ? 'missing' : script.type === 'file' ? 'script' : 'command', script.favorite && 'favorite', live && 'running', run?.open && 'open', isShared(script.id) ? 'shared' : this.scope.isOfProject(script) && 'here'].filter(Boolean).join('.');
     return item;
   }
 

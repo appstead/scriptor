@@ -229,6 +229,7 @@ export function menuHtml(s: ScriptView, { run, siblings }: { run: RunView | unde
     !s.missing && s.type === 'file' ? item('open-file', 'file', 'Open file') : '',
     s.missing ? '' : item('reveal', 'folder', s.type === 'file' ? 'Show in folder' : 'Show the folder'),
     item('copy-keybinding', 'keyboard', 'Copy keybinding', 'To run it with a key of your own'),
+    s.here && !s.shared && !s.missing && !live ? item('share', 'people', 'Share with the project', 'Moves it to .vscode/scriptor.json') : '',
     s.shared ? '' : `<hr>${item('remove-script', 'cross', 'Remove from Scriptor', s.type === 'file' ? 'The file stays on disk' : '')}`,
   ].join('');
 }

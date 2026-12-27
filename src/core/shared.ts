@@ -3,7 +3,7 @@
 import * as path from 'path';
 import { emptyLibrary, parseLibrary } from './library';
 import { isRecord, text } from './raw';
-import type { Library, Script } from './types';
+import type { Group, Library, Script, ScriptId } from './types';
 
 /** From the root of the project. */
 export const SHARED_FILE = '.vscode/scriptor.json';
@@ -131,3 +131,65 @@ export const agreeTo = (personal: PersonalById, scripts: readonly Script[]): Per
 
 /** A shared script the user has not agreed to yet, or that is not what it was then. */
 export const isNews = (personal: PersonalById, script: Script): boolean => isShared(script.id) && personal[script.id]?.agreed !== contentOf(script);
+
+export interface ShareOptions {
+  /** What the file has now; null when there is none. */
+  content: string | null;
+  root: string;
+  script: Script;
+  /** The group of the script; one of the same name in the file is used, else it is added. */
+  group: Group | undefined;
+}
+
+export type ShareResult = { content: string; id: ScriptId } | { problem: string };
+
+/** The path as the file has it, or null when it is outside of the project. */
+function relativeTo(root: string, target: string): string | null {
+  const way = path.relative(root, target);
+  return way === '..' || way.startsWith(`..${path.sep}`) || path.isAbsolute(way) ? null : way.split(path.sep).join('/');
+}
+
+const idsIn = (items: readonly unknown[]): string[] => items.map((item) => (isRecord(item) ? text(item['id']) : ''));
+
+/** An id that says what it is of, and that nothing in the list has. */
+function idFor(name: string, items: readonly unknown[]): string {
+  const taken = idsIn(items);
+  const base = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'script';
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** The file with the script added at its end; all that is there stays, also what this version does not know. */
+export function addToShared({ content, root, script, group }: ShareOptions): ShareResult {
+  const file = script.type === 'file' ? relativeTo(root, script.path) : '';
+  const cwd = script.cwd ? relativeTo(root, script.cwd) : '';
+  if (file === null || cwd === null) return { problem: 'its file and its folder have to be inside the project.' };
+  const before = content === null ? null : parseShared(content, root);
+  let raw: unknown = { version: SHARED_VERSION, groups: [], scripts: [] };
+  if (content !== null && before !== null) {
+    // What could not be read would be lost.
+    if (before.problem) return { problem: `${SHARED_FILE} ${before.problem}. Fix it first.` };
+    raw = JSON.parse(content.replace(/^\uFEFF/, ''));
+  }
+  if (!isRecord(raw)) return { problem: `${SHARED_FILE} cannot be read.` };
+  const groups: unknown[] = Array.isArray(raw['groups']) ? raw['groups'] : [];
+  const scripts: unknown[] = Array.isArray(raw['scripts']) ? raw['scripts'] : [];
+  const same = group && groups.find((g) => isRecord(g) && g['name'] === group.name);
+  const groupId = !group ? '' : isRecord(same) ? text(same['id']) : idFor(group.name, groups);
+  const { type, name, description, command, interpreter, args, confirm } = script;
+  const id = idFor(name, scripts);
+  const all = { id, type, name, description, path: file, command, interpreter, args, cwd, groupId, confirm };
+  const entry = Object.fromEntries(Object.entries(all).filter(([, value]) => value !== '' && value !== false));
+  const next = {
+    ...raw,
+    groups: group && !same ? [...groups, { id: groupId, name: group.name, hue: group.hue, ...(group.order === 'sequence' && { order: group.order }) }] : groups,
+    scripts: [...scripts, entry],
+  };
+  const indent = /\n([ \t]+)\S/.exec(content ?? '')?.[1] ?? '  ';
+  const written = `${JSON.stringify(next, null, indent)}\n`;
+  const shared = `${scriptPrefix(root)}${id}` as ScriptId;
+  // The file is held to the same rules whoever wrote it.
+  const isTaken = parseShared(written, root).library.scripts.some((s) => s.id === shared);
+  return isTaken ? { content: written, id: shared } : { problem: 'its line is too long, or has characters that cannot be seen.' };
+}

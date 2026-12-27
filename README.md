@@ -8,7 +8,7 @@ Stop looking for that one script, and for the flags it needs. Scriptor keeps you
 - **Any arguments**: run with the default ones, others or none. The last ones you used are a keystroke away.
 - **Asks before it runs**: `deploy.py --env ${input:env|dev|staging|prod}` offers the list first.
 - **Ready in a minute**: import from `package.json`, a `Makefile` or a folder, or right-click a file in the Explorer.
-- **Yours**: a run is a plain line in your own terminal and shell. Files are never changed, and nothing is sent anywhere.
+- **Yours**: a run is a plain line in your own terminal and shell. Your files are never changed, except for the one [you share scripts in](#scripts-of-the-project), and nothing is sent anywhere.
 
 It needs VS Code 1.93 or newer.
 
@@ -41,7 +41,7 @@ It needs VS Code 1.93 or newer.
 - **Shared with the team**: scripts in `.vscode/scriptor.json` of a project are there for everyone who opens it, in a section of their own: see [Scripts of the project](#scripts-of-the-project).
 - **Your order**: drag a script to another place or into another group, and a group by its name, on the dashboard or in the sidebar. Without a mouse: *Move up* and *Move down* under **…**, the arrows next to the name of a group, or `Alt+↑` and `Alt+↓` on the key that has the focus. The favorites follow the order of the groups.
 - **Files from the Explorer** can be dragged into the *Scripts* view, onto the group they should go to.
-- **Everything else about a script** is under **…** on its key, or a right-click: edit, duplicate, open the file, show it in its folder, copy its keybinding, remove. *Duplicate* puts a copy right after the script and opens it to be changed.
+- **Everything else about a script** is under **…** on its key, or a right-click: edit, duplicate, open the file, show it in its folder, copy its keybinding, share it with the project, remove. *Duplicate* puts a copy right after the script and opens it to be changed.
 - **Sidebar**: the *Scripts* view lists the same scripts with an inline ▶, or restart and stop for one that runs, and says which ones failed. Right-click to run with arguments, show the terminal, edit, duplicate, open the file, reveal, remove.
 - **Keys of your own**: Scriptor takes none by itself. *Copy Keybinding* of a script copies an entry for `keybindings.json` that runs it: paste it there and fill in `key`, e.g. `ctrl+alt+d`. For the commands, such as *Run Last Script* or *Run Script…*, use *Preferences: Open Keyboard Shortcuts*.
 - **Run Last Script** in the Command Palette runs the last one again, with the same arguments and the same answers to what it asked. It is about this window, and forgets when the window closes; then it offers the list below.
@@ -101,6 +101,8 @@ A project can bring its scripts along: put them into `.vscode/scriptor.json` and
 - Paths are relative to the root of the project and stay inside of it. A command without `cwd` runs in the root.
 - An entry can also have `description`, `confirm`, and, for a file, `interpreter`; a group can have `"order": "sequence"`. VS Code completes and checks the file as you type.
 - The scripts are changed in the file, not on the dashboard. Saving it is enough, and so is a `git pull`.
+- To move a script of yours there, right-click it and choose *Share with Project*, or *Share with the project* under **…** on its key. Its group goes with it, and its paths become relative. A key you gave it in `keybindings.json` needs the new entry: *Copy Keybinding* again.
+- Look the file over before you commit it: a line can hold a path of your own machine, or a password.
 - What is yours stays yours: favorites, the arguments history and the last runs are not written to the file.
 - An entry that cannot be used is left out, and *Shared* says so.
 

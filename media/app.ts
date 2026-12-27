@@ -513,6 +513,7 @@ const actions: Record<string, (target: HTMLElement) => void> = {
   restart: (t) => post({ type: 'restart', id: t.dataset['id'] ?? '' }),
   'show-terminal': (t) => post({ type: 'showTerminal', id: t.dataset['id'] ?? '' }),
   'open-file': (t) => post({ type: 'openFile', id: t.dataset['id'] ?? '' }),
+  share: (t) => post({ type: 'share', id: t.dataset['id'] ?? '' }),
   'open-shared': (t) => post({ type: 'openShared', id: t.dataset['id'] ?? null }),
   'copy-keybinding': (t) => post({ type: 'copyKeybinding', id: t.dataset['id'] ?? '' }),
   reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),

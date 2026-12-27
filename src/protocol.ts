@@ -96,6 +96,8 @@ export type ClientMessage =
   /** Brings back the script or the group with this id. */
   | { type: 'undo'; id: string }
   | { type: 'openFile'; id: string }
+  /** Moves the script to the file its project shares. */
+  | { type: 'share'; id: string }
   /** The file of the project that has this script or group; null for the one there is. */
   | { type: 'openShared'; id: string | null }
   | { type: 'copyKeybinding'; id: string }
@@ -204,6 +206,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'undo':
     case 'duplicate':
     case 'openFile':
+    case 'share':
     case 'copyKeybinding':
     case 'reveal':
       return id === null ? null : { type: raw['type'], id };

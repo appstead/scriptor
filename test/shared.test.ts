@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { agreeTo, isNews, isShared, isSharedIn, keepPersonal, parsePersonal, parseShared, withPersonal } from '../src/core/shared';
+import { addToShared, agreeTo, isNews, isShared, isSharedIn, keepPersonal, parsePersonal, parseShared, withPersonal } from '../src/core/shared';
 import { HUES } from '../src/core/types';
-import type { Script } from '../src/core/types';
+import type { Group, Script } from '../src/core/types';
 
 const ROOT = path.resolve('/code/app');
 const file = (scripts: unknown[], groups: unknown[] = []): string => JSON.stringify({ version: 1, groups, scripts });
@@ -118,4 +118,41 @@ test('the schema has the colors Scriptor knows', () => {
   const schema = readFileSync('media/scriptor.schema.json', 'utf8');
   const hues = /"hue":\s*\{\s*"enum":\s*(\[[^\]]*\])/.exec(schema)?.[1] ?? '[]';
   assert.deepEqual(JSON.parse(hues), HUES);
+});
+
+const script = (o: Partial<Script>): Script => ({ id: 'x' as Script['id'], type: 'command', name: 'Run it', path: '', command: 'make', description: '', groupId: null, favorite: true, interpreter: '', args: '', recentArgs: ['-s secret'], cwd: ROOT, confirm: false, lastRunAt: 3, ...o });
+const group: Group = { id: 'g' as Group['id'], name: 'Dev', hue: 'green', order: 'sequence' };
+const added = (o: Partial<Parameters<typeof addToShared>[0]>): { content: string; id: string } => {
+  const result = addToShared({ content: null, root: ROOT, script: script({}), group: undefined, ...o });
+  assert.ok('content' in result, JSON.stringify(result));
+  return result;
+};
+
+test('addToShared makes the file, with relative paths and nothing personal', () => {
+  const { content, id } = added({ script: script({ cwd: path.join(ROOT, 'web', 'app'), args: '-j', confirm: true }), group });
+  assert.deepEqual(JSON.parse(content), { version: 1, groups: [{ id: 'dev', name: 'Dev', hue: 'green', order: 'sequence' }], scripts: [{ id: 'run-it', type: 'command', name: 'Run it', command: 'make', args: '-j', cwd: 'web/app', groupId: 'dev', confirm: true }] });
+  const { library, problem } = parseShared(content, ROOT);
+  assert.deepEqual([problem, library.scripts[0]?.id, library.scripts[0]?.cwd, library.groups[0]?.order], [null, id, path.join(ROOT, 'web', 'app'), 'sequence']);
+  assert.deepEqual(JSON.parse(added({ script: script({ type: 'file', command: '', path: path.join(ROOT, 'a', 'b.sh'), cwd: '' }) }).content).scripts, [{ id: 'run-it', type: 'file', name: 'Run it', path: 'a/b.sh' }]);
+});
+
+test('addToShared keeps what the file has, and its indent', () => {
+  const content = '{\n\t"$schema": "x",\n\t"version": 1,\n\t"groups": [{ "id": "d", "name": "Dev" }],\n\t"scripts": [{ "id": "run-it", "type": "command", "command": "a", "later": 1 }]\n}\n';
+  const next = added({ content, group });
+  assert.match(next.content, /^\{\n\t"\$schema": "x",\n\t"version": 1/);
+  assert.deepEqual(JSON.parse(next.content), { $schema: 'x', version: 1, groups: [{ id: 'd', name: 'Dev' }], scripts: [{ id: 'run-it', type: 'command', command: 'a', later: 1 }, { id: 'run-it-2', type: 'command', name: 'Run it', command: 'make', groupId: 'd' }] });
+  assert.match(added({ script: script({ name: 'Збірка ☃' }) }).id, /#збірка$/);
+  assert.match(added({ script: script({ name: '☃' }) }).id, /#script$/);
+});
+
+test('addToShared says why it cannot', () => {
+  const why = (o: Partial<Parameters<typeof addToShared>[0]>): string => {
+    const result = addToShared({ content: null, root: ROOT, script: script({}), group: undefined, ...o });
+    return 'problem' in result ? result.problem : '';
+  };
+  assert.match(why({ script: script({ cwd: path.resolve('/code/other') }) }), /inside the project/);
+  assert.match(why({ script: script({ type: 'file', path: path.resolve('/bin/x.sh') }) }), /inside the project/);
+  assert.match(why({ content: '{ "version": 1, ' }), /not valid JSON\. Fix it first/);
+  assert.match(why({ content: '{"version":2}' }), /Fix it first/);
+  assert.match(why({ script: script({ command: 'a\nb' }) }), /cannot be seen/);
 });

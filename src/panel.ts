@@ -181,6 +181,8 @@ export class DashboardPanel {
         return this.actions.showTerminal(message.id as ScriptId);
       case 'openFile':
         return this.actions.openFile(message.id as ScriptId);
+      case 'share':
+        return this.actions.share(message.id as ScriptId);
       case 'openShared':
         return this.actions.openShared(message.id);
       case 'copyKeybinding':

@@ -181,6 +181,10 @@ export function activate(context: vscode.ExtensionContext): void {
       const id = scriptIdOf(arg);
       return id && actions.openFile(id);
     }),
+    on('scriptor.shareScript', (arg) => {
+      const id = scriptIdOf(arg);
+      return id && actions.share(id);
+    }),
     on('scriptor.openShared', (arg) => actions.openShared(scriptIdOf(arg) ?? groupIdOf(arg) ?? null)),
     on('scriptor.reveal', (arg) => {
       const id = scriptIdOf(arg);

@@ -3,6 +3,8 @@
 export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const ICONS = {
+  /** The S of the logo; its lower part is the prompt of a terminal. */
+  logo: '<path d="M17.8 4 9 7.7"/><path class="prompt" d="m6.4 8.6 11.4 5.5L6.4 19.5"/>',
   play: '<path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" fill="currentColor" stroke="none"/>',
   enter: '<path d="M19 5v6a3 3 0 0 1-3 3H5"/><path d="m9 10-4 4 4 4"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none"/>',

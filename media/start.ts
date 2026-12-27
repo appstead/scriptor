@@ -23,7 +23,7 @@ export interface StartOptions {
   others: boolean;
 }
 
-const ART = `<div class="art" aria-hidden="true"><span>dev</span><span>${icon('play')}</span><span>test</span></div>`;
+const ART = `<div class="art" aria-hidden="true"><span>dev</span><span>${icon('logo')}</span><span>test</span></div>`;
 const folder = button({ action: 'import-folder', label: 'Another folder', icon: 'folder', title: 'Look for scripts in a folder you choose' });
 const byHand = (loud: boolean): string => button({ action: 'add-script', label: loud ? 'Add script' : 'Add by hand', icon: 'plus', loud });
 

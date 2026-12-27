@@ -340,8 +340,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 28px; }
 .art { display: flex; align-items: center; }
 .art span { display: grid; place-items: center; width: 76px; height: 72px; border: 1px solid var(--edge); border-radius: 16px; background: var(--face); box-shadow: 0 8px 0 var(--side); color: var(--muted); font-size: 14px; font-weight: 600; }
-.art span:nth-child(2) { z-index: 1; width: 96px; height: 100px; margin: -14px -4px 0; border-color: var(--loud-edge); border-radius: 22px; background: var(--loud); box-shadow: 0 12px 0 var(--loud-side), 0 28px 34px -8px rgba(0, 0, 0, 0.4); color: var(--ink); }
-.art .i { width: 52px; height: 52px; }
+.art span:nth-child(2) { z-index: 1; width: 96px; height: 100px; margin: -14px -4px 0; border-color: #303138; border-radius: 22px; background: #303138; box-shadow: 0 12px 0 var(--loud), 0 28px 34px -8px rgba(0, 0, 0, 0.4); color: #f4f1ea; }
+.art .i { width: 54px; height: 54px; stroke-width: 3.8; }
+.art .prompt { stroke: var(--loud); }
 
 /* What was found in the project: a key that is ticked has the colour of the group it goes to. */
 .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; width: 100%; margin-top: 30px; }
@@ -448,7 +449,7 @@ body.vscode-light .toast.error .i { color: #ff8a7f; }
 .vscode-high-contrast .row.active, .vscode-high-contrast .menu button:hover, .vscode-high-contrast .menu button:focus { outline: 2px solid var(--active); outline-offset: -2px; }
 .vscode-high-contrast .chip input:checked + span, .vscode-high-contrast .colour input:checked + span { border-color: var(--active); outline: 1px solid var(--active); }
 .vscode-high-contrast .chip input:focus-visible + span, .vscode-high-contrast .colour input:focus-visible + span { outline: 3px solid var(--ring); }
-.vscode-high-contrast .pick[aria-checked="true"], .vscode-high-contrast .tick { border-color: var(--edge); }
+.vscode-high-contrast .art span:nth-child(2), .vscode-high-contrast .pick[aria-checked="true"], .vscode-high-contrast .tick { border-color: var(--edge); }
 .vscode-high-contrast .pick:hover, .vscode-high-contrast .key:has(.press):hover .cap { border-color: var(--active); }
 .vscode-high-contrast .colour span, .vscode-high-contrast .key.live:has(.press) .cap { border-color: var(--edge); }
 .vscode-high-contrast .live .face code, .vscode-high-contrast .live .face p { color: var(--ink); }

@@ -30,7 +30,8 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
 | `media/scriptor.schema.json` | the schema of `.vscode/scriptor.json`: keep it in step with `parseShared` |
 | `media/tree/` | the icons of the *Scripts* view, one for each hue |
-| `docs/images/` | the pictures of the README, taken in a real VS Code with made-up scripts; not in the `.vsix`, the Marketplace loads them from `main` on GitHub |
+| `media/icon.svg`, `media/icon.png`, `media/tab.svg`, `media/activity.svg` | the logo, an S made of `<` and `>`: the source, the icon in the Marketplace made from it (256 px), the tab, the activity bar; the first screen has it as `logo` in `media/html.ts`. Change them together |
+| `docs/images/` | the pictures of the README, taken in a real VS Code with made-up scripts, but for the rendered `banner.png` and `social.png` (the social preview of the repository, uploaded by hand in its settings); not in the `.vsix`, the Marketplace loads them from `main` on GitHub |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
 

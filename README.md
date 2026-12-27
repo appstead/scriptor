@@ -1,8 +1,10 @@
 # Scriptor
 
-![Scriptor finds the scripts of a project, runs dev with a click and deploy with the arguments typed after its name, and keeps deploy on top as a favorite](docs/images/demo.gif)
+![Scriptor: your scripts and commands, one click away](docs/images/banner.png)
 
 Stop looking for that one script, and for the flags it needs. Scriptor keeps your scripts and commands in one place, in groups, and runs each one in a terminal with a click, the same as if you had typed it yourself.
+
+![Scriptor finds the scripts of a project, runs dev with a click and deploy with the arguments typed after its name, and keeps deploy on top as a favorite](docs/images/demo.gif)
 
 - **Any script or command**: `.sh`, `.js`, `.ts`, `.py`, `.ps1` and more, or a line like `npm run dev` in a project folder.
 - **Any arguments**: run with the default ones, others or none. The last ones you used are a keystroke away.

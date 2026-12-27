@@ -1,0 +1,180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Scripts shared with Scriptor",
+  "type": "object",
+  "required": [
+    "version",
+    "scripts"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Its own in this file. Keys and favorites of people refer to it, so keep it."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hue": {
+            "enum": [
+              "violet",
+              "blue",
+              "cyan",
+              "green",
+              "amber",
+              "orange",
+              "rose",
+              "pink"
+            ],
+            "description": "The color of its keys."
+          },
+          "order": {
+            "enum": [
+              "parallel",
+              "sequence"
+            ],
+            "default": "parallel",
+            "description": "Whether its scripts run at once, or one after another."
+          }
+        }
+      }
+    },
+    "scripts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "file",
+              "command"
+            ],
+            "description": "A script file, or a line that is typed as it is."
+          }
+        },
+        "if": {
+          "properties": {
+            "type": {
+              "const": "command"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Its own in this file. Keys and favorites of people refer to it, so keep it."
+            },
+            "name": {
+              "type": "string",
+              "description": "What is on the key. By default the file name or the command."
+            },
+            "description": {
+              "type": "string",
+              "description": "What the script is for."
+            },
+            "groupId": {
+              "type": "string",
+              "description": "The id of one of the groups."
+            },
+            "args": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The default arguments, added to the line as written. ${input:env|dev|prod} asks for a value before a run."
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false,
+              "description": "Asks before every run, and shows the line."
+            },
+            "type": {},
+            "command": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The line, e.g. npm run dev."
+            },
+            "cwd": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The folder it runs in. By default the root. Relative to the root of the project, and inside of it."
+            }
+          }
+        },
+        "else": {
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Its own in this file. Keys and favorites of people refer to it, so keep it."
+            },
+            "name": {
+              "type": "string",
+              "description": "What is on the key. By default the file name or the command."
+            },
+            "description": {
+              "type": "string",
+              "description": "What the script is for."
+            },
+            "groupId": {
+              "type": "string",
+              "description": "The id of one of the groups."
+            },
+            "args": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The default arguments, added to the line as written. ${input:env|dev|prod} asks for a value before a run."
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false,
+              "description": "Asks before every run, and shows the line."
+            },
+            "type": {},
+            "path": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The script file. Relative to the root of the project, and inside of it."
+            },
+            "interpreter": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "What runs the file, e.g. python3 -u. By default it follows from the extension."
+            },
+            "cwd": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The folder it runs in. By default the one of the file. Relative to the root of the project, and inside of it."
+            }
+          }
+        }
+      }
+    }
+  }
+}

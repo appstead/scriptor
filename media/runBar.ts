@@ -53,7 +53,7 @@ function noteOf(row: BarRow & { kind: 'run' }, groups: readonly GroupView[]): st
   if (row.script.missing) return 'Not found on disk';
   if (row.args && argsChoices({ script: row.script, typed: row.args })[0]?.keptByNpm) return 'npm keeps these to itself: put -- before them';
   if (row.args === null && row.script.args) return 'Default arguments';
-  return groups.find((g) => g.id === row.script.groupId)?.name ?? '';
+  return groups.find((g) => g.id === row.script.groupId)?.name ?? (row.script.shared ? 'Shared' : '');
 }
 
 export interface BarViewOptions {
@@ -99,6 +99,6 @@ function previewHtml(row: BarRow | undefined): string {
   if (row?.kind !== 'run' || row.script.missing) return '';
   const line = [row.script.line, row.args ?? row.script.args].filter(Boolean).join(' ');
   const names = findPlaceholders(line).inputs.map((input) => input.name);
-  const asks = [names.length ? `for ${esc(names.join(', '))}` : '', row.script.confirm ? 'whether to run it' : ''].filter(Boolean);
+  const asks = [names.length ? `for ${esc(names.join(', '))}` : '', row.script.confirm || row.script.news ? 'whether to run it' : ''].filter(Boolean);
   return `<div class="preview"><p>${asks.length ? `Asks ${asks.join(' and ')}, then types this into the terminal` : 'Goes into the terminal, exactly like this'}</p><code><span>$</span> ${esc(showPlaceholders(line))}</code></div>`;
 }

@@ -55,3 +55,9 @@ test('parseClientMessage takes what is done to a run', () => {
     assert.equal(parseClientMessage({ type }), null);
   }
 });
+
+test('parseClientMessage opens the shared file with an id or without', () => {
+  assert.deepEqual(parseClientMessage({ type: 'openShared', id: null }), { type: 'openShared', id: null });
+  assert.deepEqual(parseClientMessage({ type: 'openShared', id: 'a' }), { type: 'openShared', id: 'a' });
+  assert.equal(parseClientMessage({ type: 'openShared' }), null);
+});

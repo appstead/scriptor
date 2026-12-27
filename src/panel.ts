@@ -4,13 +4,16 @@ import * as os from 'os';
 import { KNOWN_EXTENSIONS, expandHome, kindOf } from './core/command';
 import { usualFirst } from './core/discover';
 import { saveGroup, saveScript, validateGroup, validateScript } from './core/library';
+import { isShared } from './core/shared';
 import type { GroupId, ScriptId } from './core/types';
 import { parseClientMessage } from './protocol';
 import type { ClientMessage, GroupView, HostMessage, KindView, ScriptView } from './protocol';
 import type { Actions, Removal } from './actions';
+import type { Catalog } from './catalog';
 import { missingPath } from './disk';
 import type { Runs } from './runs';
 import type { Scope } from './scope';
+import type { Shared } from './shared';
 import type { Store } from './store';
 
 /** By extension: the dialog says what a typed path is, and what runs it. */
@@ -24,6 +27,8 @@ const KINDS: Readonly<Record<string, KindView>> = Object.fromEntries(
 interface DashboardOptions {
   context: vscode.ExtensionContext;
   store: Store;
+  shared: Shared;
+  catalog: Catalog;
   runs: Runs;
   scope: Scope;
   actions: Actions;
@@ -39,6 +44,8 @@ export class DashboardPanel {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly panel: vscode.WebviewPanel;
   private readonly store: Store;
+  private readonly shared: Shared;
+  private readonly catalog: Catalog;
   private readonly runs: Runs;
   private readonly scope: Scope;
   private readonly actions: Actions;
@@ -50,8 +57,10 @@ export class DashboardPanel {
     if (request) void open.ask(request);
   }
 
-  private constructor({ context, store, runs, scope, actions }: DashboardOptions) {
+  private constructor({ context, store, shared, catalog, runs, scope, actions }: DashboardOptions) {
     this.store = store;
+    this.shared = shared;
+    this.catalog = catalog;
     this.runs = runs;
     this.scope = scope;
     this.actions = actions;
@@ -70,7 +79,7 @@ export class DashboardPanel {
         const message = parseClientMessage(raw);
         if (message) void this.handle(message).catch((e: unknown) => this.toast('error', e instanceof Error ? e.message : String(e)));
       }),
-      this.store.onDidChange(() => void this.sendState()),
+      this.catalog.onDidChange(() => void this.sendState()),
       this.scope.onDidChange(() => void this.sendState()),
       this.runs.onDidChange(() => this.sendRuns()),
       vscode.workspace.onDidGrantWorkspaceTrust(() => void this.look())
@@ -109,9 +118,9 @@ export class DashboardPanel {
   }
 
   private async sendState(): Promise<void> {
-    const { groups, scripts } = this.store.get();
+    const { groups, scripts } = this.catalog.get();
     const missing = await Promise.all(scripts.map(missingPath));
-    const groupViews: GroupView[] = groups.map((g) => ({ id: g.id, name: g.name, hue: g.hue, order: g.order }));
+    const groupViews: GroupView[] = groups.map((g) => ({ id: g.id, name: g.name, hue: g.hue, order: g.order, shared: isShared(g.id) }));
     const scriptViews: ScriptView[] = scripts.map((s, i) => ({
       id: s.id,
       type: s.type,
@@ -130,8 +139,10 @@ export class DashboardPanel {
       missing: missing[i] ?? null,
       line: this.actions.lineHead(s),
       here: this.scope.isOfProject(s),
+      shared: isShared(s.id),
+      news: this.shared.isNews(s),
     }));
-    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS, project: this.scope.project, scope: this.scope.name });
+    this.post({ type: 'state', groups: groupViews, scripts: scriptViews, kinds: KINDS, project: this.scope.project, scope: this.scope.name, problems: this.shared.problems });
   }
 
   private async handle(message: ClientMessage): Promise<void> {
@@ -170,6 +181,8 @@ export class DashboardPanel {
         return this.actions.showTerminal(message.id as ScriptId);
       case 'openFile':
         return this.actions.openFile(message.id as ScriptId);
+      case 'openShared':
+        return this.actions.openShared(message.id);
       case 'copyKeybinding':
         return this.actions.copyKeybinding(message.id as ScriptId);
       case 'reveal':

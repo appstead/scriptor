@@ -6,7 +6,10 @@ import type { Group, Library, Offer, ScriptDraft } from './core/types';
 import { folderSources, projectSources } from './discover';
 
 export interface PickImportsOptions {
+  /** What is there already is not offered. */
   library: Library;
+  /** Those a script can be added to. */
+  groups: readonly Group[];
   /** Look only in this folder; undefined looks in the whole project. */
   folder: string | undefined;
 }
@@ -18,7 +21,7 @@ interface ScriptItem extends vscode.QuickPickItem {
 const TITLE = 'Import scripts';
 
 /** Shows what the project or the folder has to run, and asks which of it to add and to what group; undefined when cancelled. */
-export async function pickImports({ library, folder }: PickImportsOptions): Promise<Imports | undefined> {
+export async function pickImports({ library, groups, folder }: PickImportsOptions): Promise<Imports | undefined> {
   const root = folder ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
   const sources = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Scriptor: looking for scripts' }, () => (folder ? folderSources(folder) : projectSources()));
   const fresh = offersFrom(sources, { root, library });
@@ -29,7 +32,7 @@ export async function pickImports({ library, folder }: PickImportsOptions): Prom
   const picked = await vscode.window.showQuickPick(itemsOf(fresh), { title: TITLE, placeHolder: 'Choose what to add', canPickMany: true, matchOnDescription: true, ignoreFocusOut: true });
   const drafts = (picked ?? []).flatMap(({ draft }) => draft ?? []);
   if (!drafts.length) return undefined;
-  const group = await pickGroup(library.groups, folder ? path.basename(folder) : vscode.workspace.name ?? path.basename(root));
+  const group = await pickGroup(groups, folder ? path.basename(folder) : vscode.workspace.name ?? path.basename(root));
   return group === undefined ? undefined : { drafts, group };
 }
 

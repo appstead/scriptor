@@ -25,6 +25,7 @@ const ICONS = {
   file: '<path d="M14 3H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   pencil: '<path d="M5 19l1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L9 18Z"/>',
+  people: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 18.5c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8M15.5 5.8a3 3 0 0 1 0 5.4M17.3 14.2c1.8.7 2.9 2.2 3.2 4.3"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
   folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
   alert: '<path d="M12 9v4M12 16.5h.01"/><circle cx="12" cy="12.5" r="8.5"/>',

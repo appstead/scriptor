@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
 import { Store } from './src/store';
+import { Shared } from './src/shared';
+import { Catalog } from './src/catalog';
 import { Runs } from './src/runs';
 import { Scope } from './src/scope';
 import { Actions } from './src/actions';
@@ -10,6 +12,7 @@ import { DashboardPanel } from './src/panel';
 import { isKnownFile, summaryOf } from './src/core/command';
 import { pickSections } from './src/core/pick';
 import { onlyShown } from './src/core/scope';
+import { isShared } from './src/core/shared';
 import type { TreeNode } from './src/tree';
 import type { GroupId, Script, ScriptId } from './src/core/types';
 
@@ -38,8 +41,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const store = new Store(context.globalState);
   const runs = new Runs();
   const scope = new Scope(context.workspaceState);
-  const actions = new Actions(store, runs, scope);
-  const tree = new ScriptTree(store, runs, scope, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
+  const shared = new Shared(context.globalState);
+  const catalog = new Catalog(store, shared);
+  const actions = new Actions({ store, shared, catalog, runs, scope });
+  const tree = new ScriptTree(catalog, shared, runs, scope, vscode.Uri.joinPath(context.extensionUri, 'media', 'tree'));
   const view = vscode.window.createTreeView('scriptor.scripts', { treeDataProvider: tree, dragAndDropController: new TreeDrop(store, scope, actions), showCollapseAll: true });
   // Seen only where the view stands with others; alone in the sidebar it has no header, and the funnel says it.
   const nameScope = (): void => {
@@ -49,10 +54,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const checkDisk = (): void => {
     if (view.visible) void tree.checkDisk();
   };
-  const dashboard = (request?: Parameters<typeof DashboardPanel.show>[0]['request']): void => DashboardPanel.show({ context, store, runs, scope, actions, request });
+  const dashboard = (request?: Parameters<typeof DashboardPanel.show>[0]['request']): void => DashboardPanel.show({ context, store, shared, catalog, runs, scope, actions, request });
 
   async function pickScript(placeHolder: string): Promise<ScriptId | undefined> {
-    const { scripts, groups } = store.get();
+    const { scripts, groups } = catalog.get();
     if (!scripts.length) {
       vscode.window.showInformationMessage('Scriptor has no scripts yet.', 'Add Script').then((a) => a && dashboard({ type: 'addScript', groupId: null }));
       return undefined;
@@ -63,7 +68,7 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function pickRunning(placeHolder: string): Promise<ScriptId | undefined> {
-    const live = store.get().scripts.filter((s) => runs.isLive(s.id));
+    const live = catalog.get().scripts.filter((s) => runs.isLive(s.id));
     if (!live.length) {
       vscode.window.showInformationMessage('No script of Scriptor is running in this window.');
       return undefined;
@@ -72,7 +77,7 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function pickGroup(placeHolder: string): Promise<GroupId | undefined> {
-    const { groups, scripts } = onlyShown(store.get(), (s) => scope.shows(s));
+    const { groups, scripts } = onlyShown(catalog.get(), (s) => scope.shows(s));
     if (!groups.length) {
       vscode.window.showInformationMessage('There are no groups here yet.', 'New Group').then((a) => a && dashboard({ type: 'addGroup' }));
       return undefined;
@@ -84,7 +89,12 @@ export function activate(context: vscode.ExtensionContext): void {
     return picked?.id;
   }
 
-  const on = (command: string, run: (arg: Arg) => unknown): vscode.Disposable => vscode.commands.registerCommand(command, run);
+  /** A key of the user may be what starts the extension: the scripts of the project are not there yet then. */
+  const on = (command: string, run: (arg: Arg) => unknown): vscode.Disposable =>
+    vscode.commands.registerCommand(command, async (arg: Arg) => {
+      await shared.ready;
+      return run(arg);
+    });
 
   const onFiles = (command: string, run: (files: string[]) => unknown): vscode.Disposable =>
     vscode.commands.registerCommand(command, (clicked: unknown, selected: unknown) => {
@@ -94,16 +104,18 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     store,
+    shared,
     runs,
     scope,
     tree,
     view,
     view.onDidChangeVisibility(checkDisk),
-    store.onDidChange(checkDisk),
+    catalog.onDidChange(checkDisk),
     scope.onDidChange(nameScope),
     vscode.window.onDidChangeWindowState((state) => {
       if (!state.focused) return;
       store.refresh();
+      shared.refresh();
       checkDisk();
     }),
     on('scriptor.open', () => dashboard()),
@@ -118,7 +130,7 @@ export function activate(context: vscode.ExtensionContext): void {
     on('scriptor.run', async (arg) => {
       const given = scriptIdOf(arg);
       // A key of the user can outlive its script.
-      if (given && !actions.script(given)) return vscode.window.showInformationMessage('The script of this key is not in Scriptor any more.');
+      if (given && !actions.script(given)) return vscode.window.showInformationMessage(isShared(given) ? 'The script of this key is shared by a project that is not open, or not any more.' : 'The script of this key is not in Scriptor any more.');
       const id = given ?? (await pickScript('Run which script?'));
       return id && actions.run([id]);
     }),
@@ -169,6 +181,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const id = scriptIdOf(arg);
       return id && actions.openFile(id);
     }),
+    on('scriptor.openShared', (arg) => actions.openShared(scriptIdOf(arg) ?? groupIdOf(arg) ?? null)),
     on('scriptor.reveal', (arg) => {
       const id = scriptIdOf(arg);
       return id && actions.reveal(id);

@@ -38,6 +38,7 @@ It needs VS Code 1.93 or newer.
 - **Run with Arguments…**: asks what to add to the line for this run only. Type them, or leave the field empty and pick from the list: the last 10 you used with this script, the default ones, or *No arguments*. The pencil puts a line into the field to change it first, the cross removes it from the history. On the dashboard the button with the sliders opens the same list under the run bar; elsewhere it is in the sidebar's right-click menu and in the Command Palette. `npm run` passes on only what comes after `--` (`-- --port 3000`).
 
   ![The arguments of a script in the run bar: the default ones, the last used ones, or none](docs/images/arguments.png)
+- **Shared with the team**: scripts in `.vscode/scriptor.json` of a project are there for everyone who opens it, in a section of their own: see [Scripts of the project](#scripts-of-the-project).
 - **Your order**: drag a script to another place or into another group, and a group by its name, on the dashboard or in the sidebar. Without a mouse: *Move up* and *Move down* under **…**, the arrows next to the name of a group, or `Alt+↑` and `Alt+↓` on the key that has the focus. The favorites follow the order of the groups.
 - **Files from the Explorer** can be dragged into the *Scripts* view, onto the group they should go to.
 - **Everything else about a script** is under **…** on its key, or a right-click: edit, duplicate, open the file, show it in its folder, copy its keybinding, remove. *Duplicate* puts a copy right after the script and opens it to be changed.
@@ -46,7 +47,7 @@ It needs VS Code 1.93 or newer.
 - **Run Last Script** in the Command Palette runs the last one again, with the same arguments and the same answers to what it asked. It is about this window, and forgets when the window closes; then it offers the list below.
 - **Run Script…** in the Command Palette runs any script from a quick pick: the favorites first, then the last five you ran, then the others.
 
-Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it is off: VS Code asks whether you trust the folder before it opens a terminal there.
+Scriptor also works in a folder you have not trusted (Restricted Mode), only importing from it and the scripts it shares are off: VS Code asks whether you trust the folder before it opens a terminal there.
 
 Removing a script or a group only removes it from Scriptor; files are never touched. Nothing is asked first: *Undo* puts it back in its place. A script whose file or working directory is gone, or a command whose folder is gone, is marked *not found*, and *Find file* on its key points it to the new place.
 
@@ -82,4 +83,29 @@ A command or arguments can hold values that Scriptor fills in just before the ru
 
 A name used twice is asked for once. What you enter goes into the line as it is, so quote it yourself if it may have spaces: `"${input:message}"`. The two paths come already quoted for your shell: write them without quotes. Anything else, like `${HOME}` or `${file}`, is left to the shell. *Run all* asks for everything before it opens the first terminal, and Esc runs nothing.
 
-Scripts and groups are stored in VS Code's global state on this machine; they are not synced, because the paths are machine-specific.
+## Scripts of the project
+
+A project can bring its scripts along: put them into `.vscode/scriptor.json` and commit it. Everyone who opens the project in VS Code with Scriptor has them under *Shared*, in the sidebar and on the dashboard, next to their own.
+
+```json
+{
+  "version": 1,
+  "groups": [{ "id": "dev", "name": "Dev", "hue": "green" }],
+  "scripts": [
+    { "id": "api", "type": "command", "name": "API", "command": "npm run dev", "cwd": "api", "groupId": "dev" },
+    { "id": "seed", "type": "file", "path": "scripts/seed.py", "args": "--env ${input:env|dev|staging}" }
+  ]
+}
+```
+
+- Paths are relative to the root of the project and stay inside of it. A command without `cwd` runs in the root.
+- An entry can also have `description`, `confirm`, and, for a file, `interpreter`; a group can have `"order": "sequence"`. VS Code completes and checks the file as you type.
+- The scripts are changed in the file, not on the dashboard. Saving it is enough, and so is a `git pull`.
+- What is yours stays yours: favorites, the arguments history and the last runs are not written to the file.
+- An entry that cannot be used is left out, and *Shared* says so.
+
+**It asks before the first run.** The file may come from someone else, so nothing in it runs by itself, and it is read only in a folder you trust. The first time you run a shared script, Scriptor shows the whole line and waits for your *Run*. It asks again when its line or its folder changes. It does not look into the script file that the line runs: that one can change without a question, the same as with `npm run`.
+
+To suggest Scriptor to everyone who opens the project, add it to `.vscode/extensions.json`: `{ "recommendations": ["bondevn.scriptor"] }`.
+
+Your own scripts and groups are stored in VS Code's global state on this machine; they are not synced, because the paths are machine-specific.

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { isKnownFile } from './core/command';
 import { placeOf } from './core/order';
 import { onlyShown } from './core/scope';
+import { isShared } from './core/shared';
 import type { GroupId } from './core/types';
 import type { Actions } from './actions';
 import type { Scope } from './scope';
@@ -15,6 +16,8 @@ const FILES = 'text/uri-list';
 /** The group a node stands for or is in. */
 const groupOf = (node: TreeNode | undefined): GroupId | null => (node?.kind === 'group' ? node.group.id : node?.kind === 'script' ? node.script.groupId : null);
 
+const isOfFile = (node: TreeNode): boolean => node.kind === 'shared' || (node.kind === 'group' && isShared(node.group.id)) || (node.kind === 'script' && isShared(node.script.id));
+
 /** Dragging in the Scripts view: scripts and groups to another place, and files of the Explorer into the library. */
 export class TreeDrop implements vscode.TreeDragAndDropController<TreeNode> {
   readonly dragMimeTypes = [NODE];
@@ -27,11 +30,12 @@ export class TreeDrop implements vscode.TreeDragAndDropController<TreeNode> {
   ) {}
 
   handleDrag([node]: readonly TreeNode[], data: vscode.DataTransfer): void {
-    if (node && node.kind !== 'favorites') data.set(NODE, new vscode.DataTransferItem(node));
+    if (node && node.kind !== 'favorites' && !isOfFile(node)) data.set(NODE, new vscode.DataTransferItem(node));
   }
 
-  /** `target` is undefined below the last node: that is the end, outside of the groups. */
+  /** What the project shares is changed in its file, not here. `target` is undefined below the last node: that is the end, outside of the groups. */
   async handleDrop(target: TreeNode | undefined, data: vscode.DataTransfer): Promise<void> {
+    if (target && isOfFile(target)) return;
     // The node itself: it has not left this view.
     const node = data.get(NODE)?.value as TreeNode | undefined;
     if (node) return this.move(node, target);

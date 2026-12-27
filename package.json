@@ -51,7 +51,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Scripts are imported from a project only when you trust it. Everything else works."
+      "description": "Scripts are imported from a project, and those it shares are shown, only when you trust it. Everything else works."
     }
   },
   "scripts": {
@@ -234,6 +234,12 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "scriptor.openShared",
+        "title": "Open the Shared File",
+        "category": "Scriptor",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "scriptor.reveal",
         "title": "Reveal in File Manager",
         "category": "Scriptor"
@@ -340,7 +346,7 @@
         },
         {
           "command": "scriptor.stopGroup",
-          "when": "view == scriptor.scripts && viewItem == group.running",
+          "when": "view == scriptor.scripts && viewItem =~ /^group.*running/",
           "group": "inline@1"
         },
         {
@@ -365,7 +371,7 @@
         },
         {
           "command": "scriptor.showTerminal",
-          "when": "view == scriptor.scripts && viewItem =~ /open$/",
+          "when": "view == scriptor.scripts && viewItem =~ /\\.open/",
           "group": "1_run@3"
         },
         {
@@ -380,12 +386,12 @@
         },
         {
           "command": "scriptor.stopGroup",
-          "when": "view == scriptor.scripts && viewItem == group.running",
+          "when": "view == scriptor.scripts && viewItem =~ /^group.*running/",
           "group": "1_run@2"
         },
         {
           "command": "scriptor.addScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^group/",
+          "when": "view == scriptor.scripts && viewItem =~ /^group(?!.*shared)/",
           "group": "1_run@3"
         },
         {
@@ -400,12 +406,22 @@
         },
         {
           "command": "scriptor.editScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)(?!.*shared)/",
           "group": "2_edit@1"
         },
         {
+          "command": "scriptor.openShared",
+          "when": "view == scriptor.scripts && viewItem =~ /shared$/",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "scriptor.openShared",
+          "when": "view == scriptor.scripts && viewItem == shared",
+          "group": "inline@1"
+        },
+        {
           "command": "scriptor.duplicateScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)(?!.*shared)/",
           "group": "2_edit@2"
         },
         {
@@ -425,17 +441,17 @@
         },
         {
           "command": "scriptor.editGroup",
-          "when": "view == scriptor.scripts && viewItem =~ /^group/",
+          "when": "view == scriptor.scripts && viewItem =~ /^group(?!.*shared)/",
           "group": "2_edit@1"
         },
         {
           "command": "scriptor.removeScript",
-          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)/",
+          "when": "view == scriptor.scripts && viewItem =~ /^(script|command|missing)(?!.*shared)/",
           "group": "9_danger@1"
         },
         {
           "command": "scriptor.removeGroup",
-          "when": "view == scriptor.scripts && viewItem =~ /^group/",
+          "when": "view == scriptor.scripts && viewItem =~ /^group(?!.*shared)/",
           "group": "9_danger@1"
         }
       ],
@@ -499,6 +515,10 @@
         {
           "command": "scriptor.showTerminal",
           "when": "false"
+        },
+        {
+          "command": "scriptor.openShared",
+          "when": "false"
         }
       ],
       "explorer/context": [
@@ -530,7 +550,13 @@
           "group": "scriptor@2"
         }
       ]
-    }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "/.vscode/scriptor.json",
+        "url": "./media/scriptor.schema.json"
+      }
+    ]
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

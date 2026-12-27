@@ -8,6 +8,8 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 |---|---|
 | `extension.ts` | only wires `activate()`: commands, the tree view, the quick picks, disposables |
 | `src/store.ts` | `Store`: the library in `globalState`, and the event that it changed |
+| `src/shared.ts` | `Shared`: the scripts the open folders share in `.vscode/scriptor.json`, and what is personal about them in `globalState` |
+| `src/catalog.ts` | `Catalog`: the library and the shared scripts together; what is shown and run comes from here |
 | `src/runs.ts` | `Runs`: the runs of this window and their terminals; starts, stops and restarts them |
 | `src/scope.ts` | `Scope`: whether this window shows only the scripts of its project; kept in `workspaceState` |
 | `src/actions.ts` | `Actions`: run, open, reveal, remove, pick a file; the tree, the commands and the dashboard all go through it |
@@ -20,10 +22,11 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/treeDrop.ts` | `TreeDrop`: what is dragged in the *Scripts* view, and the files dropped on it |
 | `src/panel.ts` | `DashboardPanel`: the one dashboard of the window, its HTML and CSP, and the handler of its messages |
 | `src/protocol.ts` | what the dashboard and the host send each other, and `parseClientMessage` |
-| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `turns.ts` (when the next script of a group gets its turn, and what is said when it does not), `project.ts` (whether a script is of the open project), `scope.ts` (what is shown of the library), `order.ts` (where an item goes when it is moved), `raw.ts` (the first look at untyped data), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run), `pick.ts` (the order of the quick pick), `keybinding.ts` (the entry of `keybindings.json` for a script), `confirm.ts` (what is asked before a run) |
+| `src/core/` | pure logic with no `vscode` import: `types.ts`, `library.ts` (parsing, validation, edits), `command.ts` (file types, quoting, the line that is typed), `args.ts` (the arguments a run is offered), `placeholders.ts` (`${input:…}` and `${vscode:…}` in a line), `runLine.ts` (what a line typed into the run bar means), `runs.ts` (the states of a run), `turns.ts` (when the next script of a group gets its turn, and what is said when it does not), `project.ts` (whether a script is of the open project), `scope.ts` (what is shown of the library), `shared.ts` (parsing the shared file, what the user has agreed to), `order.ts` (where an item goes when it is moved), `raw.ts` (the first look at untyped data), `discover.ts` (what a `package.json`, a `Makefile` or a file offers to run), `pick.ts` (the order of the quick pick), `keybinding.ts` (the entry of `keybindings.json` for a script), `confirm.ts` (what is asked before a run) |
 | `media/app.ts` | the dashboard page: its state, the events, the messages |
 | `media/keys.ts`, `media/start.ts`, `media/runBar.ts`, `media/dialogs.ts`, `media/html.ts` | its HTML: the board of keys and the menu, what is there without any keys, the run bar, the dialogs, what they share |
 | `media/app.css`, `media/fonts/` | its look, and the Onest font (OFL) |
+| `media/scriptor.schema.json` | the schema of `.vscode/scriptor.json`: keep it in step with `parseShared` |
 | `media/tree/` | the icons of the *Scripts* view, one for each hue |
 | `docs/images/` | the pictures of the README, taken in a real VS Code with made-up scripts; not in the `.vsix`, the Marketplace loads them from `main` on GitHub |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
@@ -36,6 +39,8 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 **What is in sight.** `Scope` narrows the view, the dashboard and what is done to a group: nothing that is hidden is run or stopped with its group. The library itself and the quick picks of single scripts stay whole. All is shown until the user chooses.
 
 **The library** is one value in `globalState` under `scriptor.library`, and it is not synced: paths belong to the machine. Libraries saved by older versions must keep loading: a new field gets a default in `parseLibrary`, as `type` did. Every window has its own `Store`: `update` starts from what is saved, not from the copy in memory, so one window does not undo the edits of another, and `refresh` takes those edits over when the window gets the focus.
+
+**Shared scripts** come from a file anyone could have written. `parseShared` takes only paths inside of the project and text without characters that hide something, and leaves out the rest. They are read only in a trusted folder, and `prepare` asks before a script is run for the first time and when `contentOf` it has changed: whatever new field decides what is run belongs in `contentOf`. Their ids begin with `shared:` and the folder, so `isShared` tells them everywhere. They are run and marked (`Catalog.mark`) like any other, but `Store` does not have them: an edit of the library cannot touch them. What was personal about a script stays when it is gone, because another branch may bring it back.
 
 **Favorites** are a mark on a script, not a group: it is shown on top and in its group as well, so what is done to a group still takes in all of it. On the page one script can then have two keys, with the same digit; in the tree the two nodes have different ids.
 

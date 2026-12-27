@@ -9,6 +9,8 @@ export interface GroupView {
   name: string;
   hue: Hue;
   order: GroupOrder;
+  /** Of the file the project shares: it is changed there. */
+  shared: boolean;
 }
 
 export interface ScriptView {
@@ -34,6 +36,10 @@ export interface ScriptView {
   line: string;
   /** It is of the project that is open. */
   here: boolean;
+  /** Of the file the project shares: it is changed there. */
+  shared: boolean;
+  /** It is shared, and the user has not agreed to it as it is now: a run asks first. */
+  news: boolean;
 }
 
 /** The last run of a script in this window. */
@@ -90,12 +96,17 @@ export type ClientMessage =
   /** Brings back the script or the group with this id. */
   | { type: 'undo'; id: string }
   | { type: 'openFile'; id: string }
+  /** The file of the project that has this script or group; null for the one there is. */
+  | { type: 'openShared'; id: string | null }
   | { type: 'copyKeybinding'; id: string }
   | { type: 'reveal'; id: string };
 
 export type HostMessage =
-  /** `project` is the name of the open project; null when there is none, and then `scope` is `all`. */
-  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName }
+  /**
+   * `project` is the name of the open project; null when there is none, and then `scope` is `all`. `problems` say what is
+   * wrong with the file the project shares.
+   */
+  | { type: 'state'; groups: GroupView[]; scripts: ScriptView[]; kinds: Record<string, KindView>; project: string | null; scope: ScopeName; problems: string[] }
   /**
    * Apart from `state`: a run changes often, and the library does not have to be read and checked for it. `waiting` are the
    * scripts whose turn is yet to come.
@@ -178,6 +189,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'moveGroup': {
       const before = optStr(raw, 'before');
       return id === null || before === undefined ? null : { type: 'moveGroup', id, before };
+    }
+    case 'openShared': {
+      const from = optStr(raw, 'id');
+      return from === undefined ? null : { type: 'openShared', id: from };
     }
     case 'runGroup':
     case 'stop':

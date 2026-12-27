@@ -16,8 +16,10 @@ import { exists, missingPath } from './disk';
 import { projectSources } from './discover';
 import { pickImports } from './importer';
 import { askInputs, openPaths } from './inputs';
+import type { Catalog } from './catalog';
 import type { Runs, StartOptions } from './runs';
 import type { Scope } from './scope';
+import type { Shared } from './shared';
 import type { Store } from './store';
 
 /** A script and the arguments of one run of it. */
@@ -44,30 +46,47 @@ async function agrees({ message, detail, yes }: Question): Promise<boolean> {
   return (await vscode.window.showWarningMessage(message, { modal: true, detail }, yes)) === yes;
 }
 
+export interface ActionsOptions {
+  store: Store;
+  shared: Shared;
+  catalog: Catalog;
+  runs: Runs;
+  scope: Scope;
+}
+
 /** What can be done to a script or a group; the tree, the commands and the dashboard all go through here. */
 export class Actions {
   /** The last script started in this window, with what it was given. In memory only: a value asked for may be a secret. */
   private last: Run | undefined;
 
-  constructor(
-    private readonly store: Store,
-    private readonly runs: Runs,
-    private readonly scope: Scope
-  ) {}
+  private readonly store: Store;
+  private readonly shared: Shared;
+  private readonly catalog: Catalog;
+  private readonly runs: Runs;
+  private readonly scope: Scope;
 
-  script(id: ScriptId): Script | undefined {
-    return this.store.get().scripts.find((s) => s.id === id);
+  constructor({ store, shared, catalog, runs, scope }: ActionsOptions) {
+    this.store = store;
+    this.shared = shared;
+    this.catalog = catalog;
+    this.runs = runs;
+    this.scope = scope;
   }
 
-  group(id: GroupId): Group | undefined {
-    return this.store.get().groups.find((g) => g.id === id);
+  /** One of the user or of the project. */
+  script(id: ScriptId): Script | undefined {
+    return this.catalog.get().scripts.find((s) => s.id === id);
+  }
+
+  private group(id: GroupId): Group | undefined {
+    return this.catalog.get().groups.find((g) => g.id === id);
   }
 
   /** Runs the scripts with their default arguments, each in a terminal of its own. */
   async run(ids: readonly ScriptId[]): Promise<void> {
     const scripts = ids.map((id) => this.script(id)).filter((s): s is Script => !!s);
     const started = await this.start(scripts.map((script) => ({ script, args: script.args })));
-    if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+    if (started.length) await this.catalog.mark(started, (lib) => markRun(lib, started, Date.now()));
   }
 
   /** Asks for the arguments of this run, in place of the default ones, and remembers them. */
@@ -83,7 +102,7 @@ export class Actions {
     const script = this.script(id);
     if (!script) return;
     const started = await this.start([{ script, args }]);
-    if (started.length) await this.store.update((lib) => rememberArgs(markRun(lib, started, Date.now()), id, args));
+    if (started.length) await this.catalog.mark(started, (lib) => rememberArgs(markRun(lib, started, Date.now()), id, args));
   }
 
   /** Runs with the default arguments and one of the values they ask for already chosen. */
@@ -91,7 +110,7 @@ export class Actions {
     const script = this.script(id);
     if (!script) return;
     const started = await this.start([{ script, args: script.args, answers: new Map([[name, value]]) }]);
-    if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+    if (started.length) await this.catalog.mark(started, (lib) => markRun(lib, started, Date.now()));
   }
 
   /** Runs the last script again with the same arguments and values; false when nothing was run in this window yet. */
@@ -99,12 +118,12 @@ export class Actions {
     if (!this.last) return false;
     const { script } = this.last;
     const started = await this.start([{ ...this.last, script: this.script(script.id) ?? script }]);
-    if (started.length) await this.store.update((lib) => markRun(lib, started, Date.now()));
+    if (started.length) await this.catalog.mark(started, (lib) => markRun(lib, started, Date.now()));
     return true;
   }
 
   async forgetArgs(id: ScriptId, args: string): Promise<void> {
-    await this.store.update((lib) => forgetArgs(lib, id, args));
+    await this.catalog.mark([id], (lib) => forgetArgs(lib, id, args));
   }
 
   /** The line a run types, before its arguments. */
@@ -121,7 +140,7 @@ export class Actions {
       .scripts.filter((s) => !findSame(this.store.get(), s))
       .map((s) => ({ ...s, id: s.path as ScriptId }));
     const started = await this.start([...known, ...others].map((script) => ({ script, args: script.args })));
-    if (known.some((s) => started.includes(s.id))) await this.store.update((lib) => markRun(lib, started, Date.now()));
+    if (known.some((s) => started.includes(s.id))) await this.catalog.mark(started, (lib) => markRun(lib, started, Date.now()));
   }
 
   addFiles(files: readonly string[], groupId: GroupId | null = null): Promise<void> {
@@ -144,7 +163,7 @@ export class Actions {
   async look(): Promise<Offer[] | null> {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!vscode.workspace.isTrusted) return null;
-    return root === undefined ? [] : offersFrom(await projectSources(), { root, library: this.store.get() });
+    return root === undefined ? [] : offersFrom(await projectSources(), { root, library: this.catalog.get() });
   }
 
   /** Adds what was found in the open project to the group that has its name. */
@@ -159,7 +178,7 @@ export class Actions {
       vscode.window.showInformationMessage('Scriptor imports scripts only when you trust the folder that is open.');
       return;
     }
-    const imports = await pickImports({ library: this.store.get(), folder });
+    const imports = await pickImports({ library: this.catalog.get(), groups: this.store.get().groups, folder });
     if (imports) await this.add(imports);
   }
 
@@ -183,7 +202,7 @@ export class Actions {
 
   async clearArgsHistory(): Promise<void> {
     const yes = await vscode.window.showWarningMessage('Clear the arguments history of every script?', { modal: true, detail: 'Default arguments stay.' }, 'Clear');
-    if (yes === 'Clear') await this.store.update(forgetAllArgs);
+    if (yes === 'Clear') await this.catalog.mark(this.catalog.get().scripts.map((s) => s.id), forgetAllArgs);
   }
 
   /**
@@ -208,7 +227,7 @@ export class Actions {
       const run = ready.find((one) => one.run.script.id === id)?.run;
       if (!run || !this.script(id)) return false;
       this.last = run;
-      void this.store.update((lib) => markRun(lib, [id], Date.now()));
+      void this.catalog.mark([id], (lib) => markRun(lib, [id], Date.now()));
       return true;
     });
     const halt = stopped && haltAt(stopped);
@@ -234,8 +253,10 @@ export class Actions {
       if (!typed) return [];
       ready.push(typed);
     }
-    const question = runQuestion(ready.map(({ run: { script }, line }) => ({ name: script.name, line, folder: workDirOf(script), confirm: script.confirm })));
+    const question = runQuestion(ready.map(({ run: { script }, line }) => ({ name: script.name, line, folder: workDirOf(script), confirm: script.confirm, news: this.shared.isNews(script) })));
     if (question && !(await agrees(question))) return [];
+    const news = ready.map(({ run }) => run.script).filter((script) => this.shared.isNews(script));
+    if (news.length) await this.shared.agree(news);
     const reuse = vscode.workspace.getConfiguration('scriptor').get<unknown>('terminal') === 'reuse';
     return ready.map(({ run, line, filled }) => {
       const { script } = run;
@@ -294,7 +315,7 @@ export class Actions {
     const script = this.script(id);
     const typed = this.runs.typed(id);
     if (script?.confirm && typed && !(await agrees(restartQuestion({ name: script.name, ...typed })))) return;
-    if (await this.runs.restart(id)) await this.store.update((lib) => markRun(lib, [id], Date.now()));
+    if (await this.runs.restart(id)) await this.catalog.mark([id], (lib) => markRun(lib, [id], Date.now()));
   }
 
   showTerminal(id: ScriptId): void {
@@ -303,12 +324,19 @@ export class Actions {
 
   /** Not what the group has in other projects while only this one is shown: nothing out of sight is run or stopped. */
   private shownIn(id: GroupId): ScriptId[] {
-    return this.store.get().scripts.filter((s) => s.groupId === id && this.scope.shows(s)).map((s) => s.id);
+    return this.catalog.get().scripts.filter((s) => s.groupId === id && this.scope.shows(s)).map((s) => s.id);
   }
 
   async openFile(id: ScriptId): Promise<void> {
     const script = this.script(id);
     if (script?.type === 'file') await vscode.window.showTextDocument(vscode.Uri.file(script.path));
+  }
+
+  /** Opens the file of the project that has this script or group; without an id, the one there is. */
+  async openShared(id: string | null): Promise<void> {
+    const files = this.shared.paths(id);
+    const file = files.length > 1 ? await vscode.window.showQuickPick(files, { placeHolder: 'Open which file?' }) : files[0];
+    if (file) await vscode.window.showTextDocument(vscode.Uri.file(file));
   }
 
   async reveal(id: ScriptId): Promise<void> {
@@ -326,12 +354,12 @@ export class Actions {
   }
 
   async setFavorite(id: ScriptId, favorite: boolean): Promise<void> {
-    await this.store.update((lib) => setFavorite(lib, id, favorite));
+    await this.catalog.mark([id], (lib) => setFavorite(lib, id, favorite));
   }
 
   /** Returns the id of the copy; undefined when the script is gone. */
   async duplicate(id: ScriptId): Promise<ScriptId | undefined> {
-    if (!this.script(id)) return undefined;
+    if (!this.store.get().scripts.some((s) => s.id === id)) return undefined;
     await this.store.update((lib) => duplicateScript(lib, id));
     const { scripts } = this.store.get();
     return scripts[scripts.findIndex((s) => s.id === id) + 1]?.id;
@@ -347,12 +375,12 @@ export class Actions {
 
   /** The file itself is never touched. */
   async removeScript(id: ScriptId): Promise<Removal | undefined> {
-    const script = this.script(id);
+    const script = this.store.get().scripts.find((s) => s.id === id);
     return script && this.remove(`"${script.name}" removed from Scriptor`, (lib) => removeScript(lib, id));
   }
 
   async removeGroup(id: GroupId): Promise<Removal | undefined> {
-    const group = this.group(id);
+    const group = this.store.get().groups.find((g) => g.id === id);
     if (!group) return undefined;
     const left = this.store.get().scripts.some((s) => s.groupId === id);
     return this.remove(`Group "${group.name}" removed${left ? ', its scripts stay' : ''}`, (lib) => removeGroup(lib, id));

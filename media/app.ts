@@ -31,6 +31,8 @@ let project: string | null = null;
 let scope: ScopeName = 'all';
 let runs: ReadonlyMap<string, RunView> = new Map();
 let waiting: ReadonlySet<string> = new Set();
+/** What is wrong with the file the project shares. */
+let problems: string[] = [];
 let loaded = false;
 const collapsed = new Set<string>(api.getState()?.collapsed ?? []);
 
@@ -97,7 +99,7 @@ const shown = (): Shelf<GroupView, ScriptView> => onlyShown({ groups, scripts },
 /** Has the project searched when the board has nothing to show; once, until there is something and it is gone again. */
 function seek(): void {
   const { groups: some, scripts: any } = shown();
-  const place = some.length || any.length ? null : project;
+  const place = some.length || any.length || problems.length ? null : project;
   if (place === soughtIn) return;
   soughtIn = place;
   if (place === null) return;
@@ -107,19 +109,25 @@ function seek(): void {
   post({ type: 'look' });
 }
 
-const groupHue = (): Hue => groups.find((g) => g.name === project)?.hue ?? HUES[groups.length % HUES.length] ?? 'violet';
+/** What can be changed here: not what the project shares. */
+function own(): Shelf<GroupView, ScriptView> {
+  const { groups: some, scripts: any } = shown();
+  return { groups: some.filter((g) => !g.shared), scripts: any.filter((s) => !s.shared) };
+}
+
+const groupHue = (): Hue => groups.find((g) => !g.shared && g.name === project)?.hue ?? HUES[groups.length % HUES.length] ?? 'violet';
 
 function renderBoard(): void {
   // What is dragged has to stay on the page until it is dropped.
   if (!loaded || dragged) return;
-  const empty = !scripts.length && !groups.length;
+  const empty = !scripts.length && !groups.length && !problems.length;
   el('top').classList.toggle('hidden', empty);
   el('bar').classList.toggle('hidden', empty);
   el('scope').innerHTML = empty ? '' : scopeHtml(project, scope);
-  const board = { ...shown(), runs, waiting, collapsed };
+  const board = { ...shown(), runs, waiting, collapsed, problems };
   const digits = digitsOf(board).size;
   el('digits').textContent = digits ? `Press ${digits > 1 ? `1–${digits}` : '1'} to run` : '';
-  const bare = !board.groups.length && !board.scripts.length;
+  const bare = !board.groups.length && !board.scripts.length && !problems.length;
   el('board').innerHTML = bare ? startHtml({ project, found, ticked, whole: wholeFound, hue: groupHue(), kinds, others: !empty }) : boardHtml(board);
 }
 
@@ -197,13 +205,13 @@ function recentOf(target: HTMLElement): { script: ScriptView; args: string } | n
 
 // ---------- order ----------
 
-const siblingsIn = (groupId: string | null): ScriptView[] => shown().scripts.filter((s) => s.groupId === groupId);
+const siblingsIn = (groupId: string | null): ScriptView[] => own().scripts.filter((s) => s.groupId === groupId);
 
 /** Moves the script or the group with this id by one, among those in sight. */
 function move(id: string | undefined, step: Step): void {
   if (id === undefined) return;
   const script = scriptOf(id);
-  const before = stepOf(script ? siblingsIn(script.groupId) : shown().groups, id, step);
+  const before = stepOf(script ? siblingsIn(script.groupId) : own().groups, id, step);
   if (before === undefined) return;
   post(script ? { type: 'moveScript', id, groupId: script.groupId, before } : { type: 'moveGroup', id, before });
 }
@@ -234,7 +242,7 @@ function dropAt(e: DragEvent): Drop | null {
   if (dragged.kind === 'group') {
     if (groupId === null) return null;
     const above = e.clientY < middle(section.getBoundingClientRect()).y;
-    return { over: section, edge: above ? 'above' : 'below', message: { type: 'moveGroup', id, before: above ? groupId : afterOf(shown().groups, groupId) } };
+    return { over: section, edge: above ? 'above' : 'below', message: { type: 'moveGroup', id, before: above ? groupId : afterOf(own().groups, groupId) } };
   }
   const key = nearestKey(section, e);
   const target = key?.dataset['key'];
@@ -325,8 +333,8 @@ function openModal(next: Modal): void {
   closeMenu();
   if (!modal) opener = focused();
   modal = next;
-  const group = next.kind === 'group' ? groups.find((g) => g.id === next.id) ?? { id: null, name: '', hue: HUES[groups.length % HUES.length] ?? 'violet', order: 'parallel' as const } : null;
-  const html = next.kind === 'script' ? scriptDialogHtml(next.form, groups, next.id !== null) : group ? groupDialogHtml(group) : '';
+  const group = next.kind === 'group' ? groups.find((g) => g.id === next.id) ?? { id: null, name: '', hue: HUES[groups.length % HUES.length] ?? 'violet', order: 'parallel' as const, shared: false } : null;
+  const html = next.kind === 'script' ? scriptDialogHtml(next.form, groups.filter((g) => !g.shared), next.id !== null) : group ? groupDialogHtml(group) : '';
   el('modal-root').innerHTML = `<div class="overlay" data-action="backdrop"><div class="modal ${next.kind}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${html}</div></div>`;
   if (next.kind === 'script') syncScript(next);
   const first = el<HTMLInputElement>(next.kind === 'script' ? 'f-target' : 'f-name');
@@ -391,7 +399,7 @@ function trapTab(e: KeyboardEvent): void {
 }
 
 /** The group dialog as it is filled in. */
-const groupForm = (): Omit<GroupView, 'id'> => ({
+const groupForm = (): Omit<GroupView, 'id' | 'shared'> => ({
   name: value('f-name').trim(),
   hue: HUES.find((h) => h === checked('hue')) ?? 'violet',
   order: el<HTMLInputElement>('f-sequence').checked ? 'sequence' : 'parallel',
@@ -411,6 +419,7 @@ const editScript = (script: ScriptView): void => openModal({ kind: 'script', id:
 
 /** A script that has lost its file or folder: its dialog, with the picker on top. */
 function find(script: ScriptView): void {
+  if (script.shared) return post({ type: 'openShared', id: script.id });
   editScript(script);
   post(script.missing === script.path ? { type: 'pick', target: 'file', from: script.path } : { type: 'pick', target: 'folder', from: script.cwd });
 }
@@ -426,7 +435,7 @@ function picked(target: 'file' | 'folder', path: string): void {
 /** The new group is shown at once: the state that has it comes a moment later. */
 function groupSaved(id: string, group: Modal & { kind: 'group' }): void {
   if (!group.back) return closeModal();
-  if (!groups.some((g) => g.id === id)) groups = [...groups, { id, ...groupForm() }];
+  if (!groups.some((g) => g.id === id)) groups = [...groups, { id, ...groupForm(), shared: false }];
   group.back.form = { ...group.back.form, groupId: id };
   closeModal();
 }
@@ -504,6 +513,7 @@ const actions: Record<string, (target: HTMLElement) => void> = {
   restart: (t) => post({ type: 'restart', id: t.dataset['id'] ?? '' }),
   'show-terminal': (t) => post({ type: 'showTerminal', id: t.dataset['id'] ?? '' }),
   'open-file': (t) => post({ type: 'openFile', id: t.dataset['id'] ?? '' }),
+  'open-shared': (t) => post({ type: 'openShared', id: t.dataset['id'] ?? null }),
   'copy-keybinding': (t) => post({ type: 'copyKeybinding', id: t.dataset['id'] ?? '' }),
   reveal: (t) => post({ type: 'reveal', id: t.dataset['id'] ?? '' }),
   favorite: (t) => {
@@ -598,6 +608,7 @@ window.addEventListener('message', (e: MessageEvent<HostMessage>) => {
       kinds = m.kinds;
       project = m.project;
       scope = m.scope;
+      problems = m.problems;
       loaded = true;
       closeMenu();
       seek();

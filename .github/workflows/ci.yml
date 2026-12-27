@@ -1,10 +1,9 @@
 name: CI
 
-# Paused for now. To turn it back on, restore:
-#   pull_request:
-#     branches: [main]
-#     types: [opened, edited, synchronize, reopened]
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened] # edited: the title is checked too
   workflow_dispatch:
 
 permissions:
@@ -22,8 +21,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Windows too: paths and quoting are different there.
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
 
@@ -36,4 +40,4 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npx --no-install vsce package --out /tmp/
+      - run: npx --no-install vsce package --out ${{ runner.temp }}

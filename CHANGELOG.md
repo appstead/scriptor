@@ -1,3 +1,10 @@
+## [0.8.0](https://github.com/appstead/scriptor/compare/scriptor-v0.7.0...scriptor-v0.8.0) (2026-12-27)
+
+### Features
+
+* **library:** scripts shared with the project ([57855d1](https://github.com/appstead/scriptor/commit/57855d1976e2c2da499b2f1ac264a21d5c2f343f))
+* **library:** share a script with the project ([9719050](https://github.com/appstead/scriptor/commit/97190507d111820e9ab2e9f553bb6cc0b8988b47))
+
 ## [0.7.0](https://github.com/appstead/scriptor/compare/scriptor-v0.6.0...scriptor-v0.7.0) (2026-12-26)
 
 ### Features

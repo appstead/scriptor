@@ -1,3 +1,9 @@
+## [0.8.2](https://github.com/appstead/scriptor/compare/scriptor-v0.8.1...scriptor-v0.8.2) (2026-12-27)
+
+### Bug Fixes
+
+* **run:** wait for a shell that is slow to start before the queue gives up ([e300b8d](https://github.com/appstead/scriptor/commit/e300b8d0f5c2eada47e1f2ef4c4d173f1b4011fc))
+
 ## [0.8.1](https://github.com/appstead/scriptor/compare/scriptor-v0.8.0...scriptor-v0.8.1) (2026-12-27)
 
 ### Bug Fixes

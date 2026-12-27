@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { insertBefore } from './order';
+import { isRecord, text } from './raw';
 import { HUES } from './types';
 import type { Group, GroupDraft, GroupId, Hue, Library, Script, ScriptDraft, ScriptId, ScriptType } from './types';
 
@@ -9,8 +10,6 @@ export const emptyLibrary = (): Library => ({ groups: [], scripts: [] });
 type MakeId = () => string;
 const uuid: MakeId = () => randomUUID().slice(0, 8);
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const isHue = (v: unknown): v is Hue => HUES.some((h) => h === v);
 /** Libraries saved before commands existed have no `type`: those are all files. */
 const typeOf = (v: unknown): ScriptType => (v === 'command' ? 'command' : 'file');

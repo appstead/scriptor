@@ -1,3 +1,4 @@
+import { isRecord } from './core/raw';
 import { HUES } from './core/types';
 import type { RunState } from './core/runs';
 import type { ScopeName } from './core/scope';
@@ -113,7 +114,6 @@ export type HostMessage =
   | { type: 'removed'; id: string; text: string }
   | { type: 'toast'; kind: 'ok' | 'error'; text: string };
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (o: Record<string, unknown>, key: string): string | null => (typeof o[key] === 'string' ? o[key] : null);
 const optStr = (o: Record<string, unknown>, key: string): string | null | undefined => (o[key] === null ? null : str(o, key) ?? undefined);
 

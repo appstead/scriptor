@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { isKnownFile } from './command';
 import { draftOf, findSame } from './library';
+import { isRecord } from './raw';
 import type { Library, Offer, ScriptDraft } from './types';
 
 /** The lock file of each package manager, and the one that is used without any. */
@@ -25,7 +26,6 @@ export interface Source {
   lock: string | null;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function parseJson(text: string): unknown {
   try {

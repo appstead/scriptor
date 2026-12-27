@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as path from 'node:path';
 import { draftsFrom, offersFrom, usualFirst } from '../src/core/discover';
 import { addScripts, draftOf, emptyLibrary } from '../src/core/library';
 
@@ -49,8 +50,8 @@ test('offersFrom says where each script is from, and leaves out what the library
   assert.deepEqual(offersFrom(sources, { root: '/app', library }).map(({ draft, source }) => [draft.name || draft.command || draft.path, source]), [
     ['test', 'package.json'],
     ['dev', 'package.json'],
-    ['web: dev', 'web/package.json'],
-    ['web: lint', 'web/package.json'],
+    ['web: dev', path.join('web', 'package.json')],
+    ['web: lint', path.join('web', 'package.json')],
     ['make up', 'Makefile'],
     ['/app/scripts/deploy.py', 'scripts'],
   ]);

@@ -58,8 +58,8 @@ test('kindOf describes a known file and falls back for others', () => {
 });
 
 test('expandHome only touches a leading ~', () => {
-  assert.equal(expandHome('~/bin/a.sh', '/home/me'), '/home/me/bin/a.sh');
-  assert.equal(expandHome('  ~ ', '/home/me'), '/home/me');
+  assert.equal(expandHome('~/bin/a.sh', '/home/me'), path.join('/home/me', 'bin', 'a.sh'));
+  assert.equal(expandHome('  ~ ', '/home/me'), path.join('/home/me'));
   assert.equal(expandHome('/a/~b', '/home/me'), '/a/~b');
 });
 
